@@ -78,7 +78,7 @@ jobs:
           IOS_PHASE=build bash scripts/verify.sh ios
           tar -C "$IOS_DERIVED_DATA/Build" -czf "$RUNNER_TEMP/ios-products.tgz" Products
           ls -lh "$RUNNER_TEMP/ios-products.tgz"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ios-products
           path: ${{ runner.temp }}/ios-products.tgz
@@ -178,7 +178,7 @@ jobs:
       # request log (timestamp, method, path, status, ms) from before and during the failure, and the runner's load.
       - name: Keep the result bundle, API log and load log of a failed shard
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ios-failure-${{ strategy.job-index }}
           path: |
