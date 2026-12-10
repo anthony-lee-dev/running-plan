@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The interview, one question per screen (DK-Interview). Fonts are the system ones until the screen-font task.
+/// The interview, one question per screen (DK-Interview).
 struct InterviewView: View {
     @State private var flow: InterviewFlow
     /// Goal and settings re-runs the interview on a saved plan: no "build my own plan", and the privacy line is different.
@@ -28,13 +28,13 @@ struct InterviewView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(flow.question.title)
-                            .font(.system(size: 34, weight: .bold))
-                            .tracking(-0.7)
+                            .font(.bricolage(34))
+                            .tracking(-0.02 * 34)
                             .foregroundStyle(Palette.ink.color)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("screen.interview")
                         Text(flow.question.subtitle)
-                            .font(.system(size: 16))
+                            .font(.inter(16))
                             .foregroundStyle(Palette.muted.color)
                     }
                     .padding(.top, 8)
@@ -42,7 +42,7 @@ struct InterviewView: View {
                     Text(isRerun
                         ? "Your answers go to your plan as a suggestion. Nothing changes until you accept it."
                         : "Your answers stay on this phone until you choose to save your plan. No account needed yet.")
-                        .font(.system(size: 13))
+                        .font(.inter(13))
                         .foregroundStyle(Palette.muted.color)
                 }
             }
@@ -65,8 +65,8 @@ struct InterviewView: View {
                 if flow.canGoBack { flow.back() } else { onClose() }
             } label: {
                 Image(systemName: "chevron.left")
-                    .font(.system(size: 20, weight: .semibold))
-                    .frame(width: Metrics.minTouchTarget, height: Metrics.minTouchTarget)
+                    .scaledSymbol(20, .semibold)
+                    .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
             }
             .foregroundStyle(Palette.ink.color)
             .accessibilityLabel("Back")
@@ -77,12 +77,12 @@ struct InterviewView: View {
                     .tint(Palette.accentBorder.color)
                     .accessibilityHidden(true)
                 Text(flow.progressLabel)
-                    .font(.system(size: 12))
+                    .font(.inter(12))
                     .foregroundStyle(Palette.muted.color)
             }
 
             Button("Skip") { flow.skip() }
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inter(15, .semibold))
                 .foregroundStyle(Palette.muted.color)
                 .frame(minHeight: Metrics.minTouchTarget)
         }
@@ -94,7 +94,7 @@ struct InterviewView: View {
                 flow.next()
             } label: {
                 Text("Continue")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.inter(17, .semibold))
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(Palette.accent.color, in: RoundedRectangle(cornerRadius: 18))
                     .foregroundStyle(.white)
@@ -104,7 +104,7 @@ struct InterviewView: View {
 
             if !isRerun {
                 Button("I'd rather build my own plan") { flow.buildOwnPlan() }
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.inter(15, .semibold))
                     .foregroundStyle(Palette.muted.color)
                     .frame(minHeight: Metrics.minTouchTarget)
             }
@@ -192,30 +192,35 @@ struct OptionCard: View {
     let detail: String?
     let selected: Bool
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 16) {
+            // At accessibility sizes the big label, text and check stack, so nothing is squeezed into a fixed column.
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 16))
+            layout {
                 if let big {
                     Text(big)
-                        .font(.system(size: 30, weight: .bold))
-                        .frame(width: 76, alignment: .leading)
+                        .font(.bricolage(30))
+                        .frame(minWidth: dynamicTypeSize.isAccessibilitySize ? nil : 76, alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
                         .foregroundStyle(Palette.ink.color)
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink.color)
+                    Text(title).font(.inter(16, .semibold)).foregroundStyle(Palette.ink.color)
                     if let detail {
-                        Text(detail).font(.system(size: 13))
+                        Text(detail).font(.inter(13))
                             .foregroundStyle(selected ? Color(red: 0xE8 / 255, green: 0xB8 / 255, blue: 0xA6 / 255) : Palette.muted.color)
                     }
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 if selected {
-                    Image(systemName: "checkmark").font(.system(size: 20, weight: .bold)).foregroundStyle(Palette.accentText.color)
+                    Image(systemName: "checkmark").scaledSymbol(20, .bold).foregroundStyle(Palette.accentText.color)
                 }
             }
             .padding(.horizontal, 18)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
             .background(selected ? Palette.accentSoft.color : Palette.card.color, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(selected ? Palette.accentBorder.color : Palette.line.color, lineWidth: 2))
@@ -245,13 +250,14 @@ struct NumberInput: View {
                     amount("—")
                     Spacer()
                     Button("Start at \(start)") { onChange(start) }
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.inter(15, .semibold))
                         .foregroundStyle(Palette.accentText.color)
                         .frame(minHeight: Metrics.minTouchTarget)
                 }
             }
         }
         .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .frame(minHeight: 76)
         .background(Palette.card.color, in: RoundedRectangle(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).stroke(Palette.line.color, lineWidth: 2))
@@ -261,24 +267,25 @@ struct NumberInput: View {
 
     private func amount(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(text).font(.system(size: 34, weight: .bold)).monospacedDigit()
-            Text(unit).font(.system(size: 16)).foregroundStyle(Palette.muted.color)
+            Text(text).font(.bricolage(34)).monospacedDigit()
+            Text(unit).font(.inter(16)).foregroundStyle(Palette.muted.color)
         }
         .foregroundStyle(Palette.ink.color)
     }
 }
 
 struct WeekdayGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let selected: [Weekday]
     let toggle: (Weekday) -> Void
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: dynamicTypeSize.isAccessibilitySize ? 2 : 4), spacing: 8) {
             ForEach(Weekday.allCases) { day in
                 let on = selected.contains(day)
                 Button { toggle(day) } label: {
                     Text(day.title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.inter(14, .semibold))
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTouchTarget)
                         .foregroundStyle(Palette.ink.color)
                         .background(on ? Palette.accentSoft.color : Palette.card.color, in: Capsule())
@@ -300,7 +307,7 @@ struct RunsAndDaysInput: View {
                 ForEach(3...5, id: \.self) { runs in
                     let on = flow.answers.runsPerWeek == runs
                     Button("\(runs)") { flow.setRunsPerWeek(runs) }
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.bricolage(22))
                         .frame(maxWidth: .infinity, minHeight: 56)
                         .foregroundStyle(Palette.ink.color)
                         .background(on ? Palette.accentSoft.color : Palette.card.color, in: RoundedRectangle(cornerRadius: 16))
@@ -310,7 +317,7 @@ struct RunsAndDaysInput: View {
                 }
             }
             Text("Days you can't run (up to \(InterviewFlow.maxUnavailableDays))")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted.color)
+                .font(.inter(13)).foregroundStyle(Palette.muted.color)
             WeekdayGrid(selected: flow.answers.unavailableDays ?? []) { flow.toggleUnavailable($0) }
         }
     }

@@ -6,7 +6,9 @@ SwiftUI app, iOS 17 minimum (WorkoutKit), built with Xcode on the Mac. Layout:
 - `RunningPlan/Theme/` colour tokens (`Palette`, from `docs/design-notes.md`) and `Metrics`.
 - `RunningPlan/Features/` one folder per screen.
 - Screens set `accessibilityIdentifier("screen.<name>")` so UI tests can find them.
-- Fonts (Bricolage Grotesque, Inter) are not bundled yet; screens use the system font until a screen task adds them.
+- Fonts (Bricolage Grotesque, Inter) are bundled in `RunningPlan/Resources/Fonts` (SIL OFL 1.1, licence texts beside them) and
+  used through `Font.inter(_:_:)`, `Font.bricolage(_:)` and `.scaledSymbol(_:_:)` in `Theme/Typography.swift`, which scale with Dynamic Type.
+  The Interview and Preview screens use them; the other screens still use `.font(.system(size:))` and need the same change (see `docs/preview.md`).
 
 ## Feature notes (read only the ones you need)
 
@@ -64,7 +66,7 @@ feature's note. This file is only for what every iOS task needs.
 
 - A screen's snapshot test hosts the real view in a `UIHostingController` (not `ImageRenderer`, which leaves out
   ScrollView) and compares it with `designs/dark/png/DK-*.png` on a coarse colour grid (see
-  `InterviewSnapshotTests`). The bundled system fonts differ from Bricolage and Inter and each simulator frames the window
+  `InterviewSnapshotTests`). Each simulator frames the window
   differently (CI's iPhone 17 Pro failed an absolute threshold calibrated on the Mac), so compare relatively: the
   right render must score lower than a wrong selection and than a different screen. That catches layout, colour
   and selection regressions, not typography. Filter one Swift Testing test with
