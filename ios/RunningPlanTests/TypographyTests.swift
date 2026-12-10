@@ -135,6 +135,6 @@ struct TypographyTests {
         }
         let actual = height(header, at: size)
         let expected = height(stacked, at: size)
-        #expect(actual >= expected * 0.9, "the header is \(actual) pt tall at \(size); stacked it needs about \(expected)")
+        #expect(actual >= expected * 0.97, "the header is \(actual) pt tall at \(size); stacked it needs about \(expected)")
     }
 }
