@@ -85,7 +85,7 @@ export default {
     ctx.waitUntil(
       pruneExpired({ auth: new D1AuthStore(env.DB), rateLimiter: new D1RateLimiter(env.DB) }, new Date(controller.scheduledTime)).then((r) =>
         console.log(`pruned ${r.emailCodes} email codes, ${r.refreshTokens} refresh tokens, ${r.rateLimits} rate-limit windows`),
-      ),
+      ).catch((e) => console.error("housekeeping prune failed", e)),
     );
   },
 } satisfies ExportedHandler<Env>;
