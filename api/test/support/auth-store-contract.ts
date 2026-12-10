@@ -89,6 +89,39 @@ export function authStoreContract(name: string, make: () => Promise<{ store: Aut
       expect(await store.markRefreshRotated(refreshRecord().id, LATER)).toBe(false);
     });
 
+    it("prunes expired codes and expired refresh tokens (rotated or revoked ones included), and nothing live", async () => {
+      await store.findOrCreateUser("a@example.com", U1, NOW);
+      await store.saveCode("old@example.com", "h", "2026-10-29T09:10:00.000Z", NOW);
+      await store.saveCode("live@example.com", "h", "2026-10-29T10:10:00.000Z", NOW);
+      const ids = (n: number) => `00000000-0000-4000-8000-0000000001a${n}`;
+      await store.saveRefresh(refreshRecord({ id: ids(1), tokenHash: "expired", familyId: "dead-1", expiresAt: "2026-10-29T09:30:00.000Z" }));
+      await store.saveRefresh(
+        refreshRecord({ id: ids(2), tokenHash: "expired-rotated", familyId: "dead-2", expiresAt: "2026-10-29T09:30:00.000Z", rotatedAt: LATER }),
+      );
+      await store.saveRefresh(
+        refreshRecord({ id: ids(3), tokenHash: "live-rotated", expiresAt: "2026-12-29T09:00:00.000Z", rotatedAt: LATER }),
+      );
+      await store.saveRefresh(refreshRecord({ id: ids(4), tokenHash: "live" }));
+      // An expired rotated token whose child is still live (rotation gives the child a fresh lifetime) stays,
+      // so replaying it still revokes the family.
+      const fam = "00000000-0000-4000-8000-0000000000e2";
+      await store.saveRefresh(
+        refreshRecord({ id: ids(5), tokenHash: "parent", familyId: fam, expiresAt: "2026-10-29T09:30:00.000Z", rotatedAt: LATER }),
+      );
+      await store.saveRefresh(refreshRecord({ id: ids(6), tokenHash: "child", familyId: fam }));
+      const result = await store.pruneExpired("2026-10-29T10:00:00.000Z");
+      expect(result).toEqual({ codes: 1, refreshTokens: 2 });
+      expect(await store.findRefresh("parent")).toBeDefined();
+      expect(await store.getCode("old@example.com")).toBeUndefined();
+      expect(await store.getCode("live@example.com")).toBeDefined();
+      expect(await store.findRefresh("expired")).toBeUndefined();
+      expect(await store.findRefresh("expired-rotated")).toBeUndefined();
+      // A rotated token stays until it expires, so reusing it still revokes its family.
+      expect(await store.findRefresh("live-rotated")).toBeDefined();
+      expect(await store.findRefresh("live")).toBeDefined();
+      expect(await store.pruneExpired("2026-10-29T10:00:00.000Z")).toEqual({ codes: 0, refreshTokens: 0 });
+    });
+
     it("deleting a user removes the user and its refresh tokens", async () => {
       await store.findOrCreateUser("a@example.com", U1, NOW);
       await store.saveRefresh(refreshRecord());
@@ -132,6 +165,18 @@ export function rateLimiterContract(name: string, make: () => Promise<{ limiter:
       expect((await limiter.hit("b", 3, 60, at(5))).allowed).toBe(true);
       expect((await limiter.hit("a", 3, 60, at(5))).allowed).toBe(false);
       expect((await limiter.hit("a", 3, 60, at(0 + 61))).allowed).toBe(true);
+    });
+
+    it("prunes windows that ended, and keeps the one still running", async () => {
+      await limiter.hit("old", 3, 60, at(0));
+      await limiter.hit("day", 3, 3600, at(0));
+      await limiter.hit("fresh", 3, 60, at(3000));
+      // Pruning at 3700s with a 3600s longest window: windows started before 100s have ended.
+      expect(await limiter.prune(at(3700), 3600)).toBe(2);
+      expect(await limiter.peek("fresh", 60, at(3010))).toBe(1);
+      expect(await limiter.prune(at(3700), 3600)).toBe(0);
+      // A pruned key starts again from one.
+      expect((await limiter.hit("old", 1, 60, at(3700))).allowed).toBe(true);
     });
   });
 }

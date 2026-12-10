@@ -27,6 +27,10 @@ run_worker_first = ["/v1/*"]
 [ai]
 binding = "AI"
 
+# Housekeeping (issue #78): once a day at 03:17 UTC, delete expired sign-in codes and refresh tokens and ended rate-limit windows.
+[triggers]
+crons = ["17 3 * * *"]
+
 [vars]
 # AI run summaries: "on" or "off". Ships "on" by the human's decision on 2026-11-11 after the device check.
 # "off" plus a deploy is the kill switch: it shows the template text and never calls the model.

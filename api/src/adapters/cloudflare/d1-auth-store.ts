@@ -107,6 +107,17 @@ export class D1AuthStore implements AuthStore {
       .run();
   }
 
+  async pruneExpired(now: string): Promise<{ codes: number; refreshTokens: number }> {
+    const [codes, tokens] = await this.db.batch([
+      this.db.prepare("DELETE FROM email_codes WHERE expires_at < ?").bind(now),
+      // A family goes only when all of it has expired: a rotated token's child lives longer, and replaying the old one must still revoke the family.
+      this.db
+        .prepare("DELETE FROM refresh_tokens WHERE expires_at < ? AND family_id NOT IN (SELECT family_id FROM refresh_tokens WHERE expires_at >= ?)")
+        .bind(now, now),
+    ]);
+    return { codes: codes!.meta.changes, refreshTokens: tokens!.meta.changes };
+  }
+
   async deleteUser(id: string): Promise<void> {
     // Foreign keys cascade to refresh tokens, plans, sessions and the rest.
     await this.db.prepare("DELETE FROM users WHERE id = ?").bind(id).run();

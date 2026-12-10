@@ -16,3 +16,7 @@ Part of the API guide (`api/CLAUDE.md` has the index). Read this before changing
   (its sessions are not tombstoned, so each table joins the plan and requires it live), check-ins and matches of deleted
   sessions. Activities are the user's own data and stay when their plan goes. Limited to 5 an hour per account, response
   `Cache-Control: no-store`. Proposals are exported in the spec's `Proposal` shape (live ones of live plans; the engine's key and the revision stay out), by the D1 store and the memory store alike.
+- Housekeeping (issue #78): a daily Cron Trigger (`[triggers]` in `wrangler.toml`, 03:17 UTC) runs `scheduled` in `src/index.ts`, which calls
+  `pruneExpired` (`src/housekeeping.ts`) through the ports `AuthStore.pruneExpired` and `RateLimiter.prune`. It deletes email codes and refresh tokens
+  with `expires_at` before now, and rate-limit rows whose window has ended (24 h, the longest window in use: change `LONGEST_RATE_WINDOW_SEC` if a
+  longer one is added). Refresh tokens go only when every token of their family has expired (rotated and revoked ones included): rotation gives the child a fresh 60 days and the refresh handler checks reuse before expiry, so replaying an expired parent must still find its family to revoke it.
