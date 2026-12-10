@@ -4,8 +4,8 @@ import UIKit
 @testable import RunningPlan
 
 /// Compares the rendered screen with the dark board in designs/dark/png on a coarse colour grid.
-/// Fonts (Bricolage Grotesque, Inter) are not bundled yet and every simulator frames the window a little
-/// differently, so exact pixels or an absolute threshold would not hold across machines. The tests compare
+/// Every simulator frames the window a little
+/// differently and the fonts render a little differently, so exact pixels or an absolute threshold would not hold across machines. The tests compare
 /// relatively instead: the right render must sit closer to the board than a wrong one. That catches layout, colour
 /// and selection regressions, not typography.
 @MainActor
