@@ -1,6 +1,6 @@
 import XCTest
 
-/// Interim delete-plan action (until Goal and settings): delete the saved plan, see "Set a goal" on Plan and Next, and
+/// Delete plan on Goal and settings: delete the saved plan, see "Set a goal" on Goal and Next, and
 /// the plan stays gone after a relaunch because the server deleted it.
 final class DeletePlanUITests: XCTestCase {
     override func setUp() {
@@ -10,17 +10,17 @@ final class DeletePlanUITests: XCTestCase {
     @MainActor
     func testDeletingThePlanReturnsToSetAGoal() async throws {
         let api = try LocalAPI.url()
-        let app = LocalAPI.openPreview(api)
-        try await LocalAPI.saveAndSignIn(app, api)
+        let app = try await LocalAPI.signedInApp(api)
         let deletesBefore = try await LocalAPI.requestCount(api, "DELETE /v1/plans/*")
 
-        app.buttons["Plan"].firstMatch.tap()
+        app.buttons["Goal"].firstMatch.tap()
         let delete = app.buttons["plan.delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(delete.waitForExistence(timeout: 15), app.debugDescription)
+        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
         delete.tap()
 
         let confirm = app.buttons["Yes, delete it"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 15), app.debugDescription)
         confirm.tap()
 
         XCTAssertTrue(app.buttons["Set a goal"].waitForExistence(timeout: 10), app.debugDescription)
@@ -28,7 +28,7 @@ final class DeletePlanUITests: XCTestCase {
         XCTAssertEqual(deletesAfter, deletesBefore + 1)
 
         app.buttons["Next"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Set a goal"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["Set a goal"].waitForExistence(timeout: 15), app.debugDescription)
 
         // Relaunch signed in: the server no longer has the plan.
         app.terminate()

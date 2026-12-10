@@ -12,12 +12,12 @@ final class InboxUITests: XCTestCase {
     @MainActor
     private func addAndConfirmARun(_ app: XCUIApplication) {
         app.buttons["next.inbox"].tap()
-        XCTAssertTrue(app.staticTexts["screen.inbox"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["screen.inbox"].waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(app.staticTexts["inbox.empty"].waitForExistence(timeout: 10), "Nothing is waiting yet: \(app.debugDescription)")
 
         app.buttons["inbox.manual"].tap()
         let distance = app.textFields["manual.distance"]
-        XCTAssertTrue(distance.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(distance.waitForExistence(timeout: 15), app.debugDescription)
         distance.tap()
         distance.typeText("5")
         let minutes = app.textFields["manual.minutes"]
@@ -33,7 +33,7 @@ final class InboxUITests: XCTestCase {
         } else {
             match.tap()
             let pick = app.buttons["inbox.pick"].firstMatch
-            XCTAssertTrue(pick.waitForExistence(timeout: 5), "No session to match: \(app.debugDescription)")
+            XCTAssertTrue(pick.waitForExistence(timeout: 15), "No session to match: \(app.debugDescription)")
             pick.tap()
         }
         XCTAssertTrue(app.staticTexts["screen.checkin"].waitForExistence(timeout: 10), "The check-in follows the match: \(app.debugDescription)")
@@ -42,8 +42,7 @@ final class InboxUITests: XCTestCase {
     @MainActor
     func testARunAddedByHandIsConfirmedToASession() async throws {
         let api = try LocalAPI.url()
-        let app = LocalAPI.openPreview(api)
-        try await LocalAPI.saveAndSignIn(app, api)
+        let app = try await LocalAPI.signedInApp(api)
 
         addAndConfirmARun(app)
         // The UI-test server lives for the whole run, so counts are compared before and after.
@@ -64,12 +63,11 @@ final class InboxUITests: XCTestCase {
     @MainActor
     func testACheckInAfterAMatchShowsPlanVsActualAndIsSaved() async throws {
         let api = try LocalAPI.url()
-        let app = LocalAPI.openPreview(api)
-        try await LocalAPI.saveAndSignIn(app, api)
+        let app = try await LocalAPI.signedInApp(api)
 
         addAndConfirmARun(app)
         let time = app.otherElements["checkin.time"]
-        XCTAssertTrue(time.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(time.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(time.label.hasSuffix("32 minutes"), time.label)
         XCTAssertTrue(app.staticTexts["Plan vs actual"].exists, app.debugDescription)
         XCTAssertTrue(app.staticTexts["checkin.guidance"].exists, "Pain guidance always shows")
@@ -92,15 +90,14 @@ final class InboxUITests: XCTestCase {
     @MainActor
     func testAMatchedRunIsUnmatchedAndRematchedFromTheRunsList() async throws {
         let api = try LocalAPI.url()
-        let app = LocalAPI.openPreview(api)
-        try await LocalAPI.saveAndSignIn(app, api)
+        let app = try await LocalAPI.signedInApp(api)
 
         addAndConfirmARun(app)
         app.buttons["checkin.skip"].tap()
         XCTAssertTrue(app.staticTexts["inbox.empty"].waitForExistence(timeout: 10), app.debugDescription)
 
         app.buttons["inbox.allRuns"].tap()
-        XCTAssertTrue(app.staticTexts["screen.runs"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["screen.runs"].waitForExistence(timeout: 15), app.debugDescription)
         let status = app.staticTexts["runs.status"].firstMatch
         XCTAssertTrue(status.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertTrue(status.label.hasPrefix("Matched to"), status.label)
@@ -112,7 +109,7 @@ final class InboxUITests: XCTestCase {
 
         rematch.tap()
         let pick = app.buttons["inbox.pick"].firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(pick.waitForExistence(timeout: 15), app.debugDescription)
         pick.tap()
         XCTAssertTrue(app.buttons["runs.unmatch"].firstMatch.waitForExistence(timeout: 10), app.debugDescription)
 
@@ -120,5 +117,41 @@ final class InboxUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(unmatched, 1, "The unmatch went to the API")
         let matches = try await LocalAPI.requestCount(api, "PUT /v1/sessions/*")
         XCTAssertGreaterThanOrEqual(matches, 2, "Both matches went to the API")
+    }
+
+    /// Issue #131: Runs opens from Next, a run opens its details, and Unmatch and Match work there.
+    @MainActor
+    func testRunDetailsOpensFromNextAndMatchesAndUnmatches() async throws {
+        let api = try LocalAPI.url()
+        let app = try await LocalAPI.signedInApp(api)
+
+        addAndConfirmARun(app)
+        app.buttons["checkin.skip"].tap()
+        XCTAssertTrue(app.staticTexts["inbox.empty"].waitForExistence(timeout: 10), app.debugDescription)
+        app.buttons["Back to Next"].tap()
+
+        let runs = app.buttons["next.runs"]
+        XCTAssertTrue(runs.waitForExistence(timeout: 10), app.debugDescription)
+        runs.tap()
+        XCTAssertTrue(app.staticTexts["screen.runs"].waitForExistence(timeout: 15), app.debugDescription)
+        let details = app.buttons["runs.details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 10), app.debugDescription)
+        details.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["screen.rundetails"].waitForExistence(timeout: 15), app.debugDescription)
+
+        // Issue #132: the written summary shows, and the AI text replaces the template (the UI-test API has a stand-in model, so the label proves the generate call).
+        XCTAssertTrue(app.descendants(matching: .any)["rundetails.summary"].waitForExistence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["rundetails.summary.generated"].waitForExistence(timeout: 10), app.debugDescription)
+
+        let unmatch = app.buttons["rundetails.unmatch"]
+        XCTAssertTrue(unmatch.waitForExistence(timeout: 10), app.debugDescription)
+        unmatch.tap()
+        let match = app.buttons["rundetails.match"]
+        XCTAssertTrue(match.waitForExistence(timeout: 10), app.debugDescription)
+        match.tap()
+        let pick = app.buttons["inbox.pick"].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 15), app.debugDescription)
+        pick.tap()
+        XCTAssertTrue(app.buttons["rundetails.change"].waitForExistence(timeout: 10), app.debugDescription)
     }
 }

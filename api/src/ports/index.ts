@@ -4,6 +4,7 @@ import type { PlanFieldsInput, SessionContent } from "../domain/plan-input";
 import type { StoredActivity } from "../domain/activities";
 import type { MatchEffects, MatchRow, MatchState } from "../domain/matches";
 import type { CheckInFields } from "../domain/checkins";
+import type { ProposalFailure, ProposalStatus, StoredProposal } from "../domain/proposal-model";
 
 export interface Clock {
   now(): Date;
@@ -79,6 +80,50 @@ export interface ProfileStore {
     fields: ProfileFields,
     now: string,
   ): Promise<{ ok: true; profile: Profile } | { ok: false; currentRevision: number }>;
+}
+
+/** A proposal as the export carries it: the spec's `Proposal`, already in its JSON shape. */
+export interface ExportedProposal {
+  id: string;
+  planId: string;
+  baseContentRevision: number;
+  kind: "adjustment" | "interview_rerun";
+  creator: { type: "rules" | "ai"; version: string };
+  reason: string;
+  urgent: boolean;
+  changes: unknown[];
+  planChanges?: unknown;
+  status: "pending" | "accepted" | "dismissed" | "stale";
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  resolvedAt: string | null;
+}
+
+/** Everything stored for one account that is still live (tombstones left out), as flat lists. */
+export interface AccountData {
+  email: string;
+  /** Live plans, newest start first, with weeks. */
+  plans: StoredPlan[];
+  /** Live sessions of the live plans, by date then id. */
+  sessions: StoredSession[];
+  /** Live activities, newest first. */
+  activities: StoredActivity[];
+  /** Matches whose session and activity are live. */
+  matches: MatchRow[];
+  /** Live check-ins on live sessions, by update time then id. */
+  checkins: StoredCheckIn[];
+  /** Live proposals of live plans, by creation time then id. */
+  proposals: ExportedProposal[];
+}
+
+/**
+ * The account data export (design 10): a read of every table the user owns. One call, and on D1 one batch (one
+ * query against the 50-query limit), however much the account holds.
+ */
+export interface AccountExportStore {
+  /** Undefined when the user does not exist. */
+  read(userId: string): Promise<AccountData | undefined>;
 }
 
 export interface StoredPlan extends PlanFieldsInput {
@@ -162,6 +207,8 @@ export interface ActivityStore {
   get(userId: string, id: string): Promise<StoredActivity | undefined>;
   /** Newest first: local date, then start, then id, all descending. */
   list(userId: string, query: ActivityQuery): Promise<StoredActivity[]>;
+  /** How many of the user's live activities are still in the inbox, whatever their date. One query. */
+  countInbox(userId: string): Promise<number>;
 }
 
 /** Thrown by `MatchStore.apply` when something it read has changed since; nothing was written. */
@@ -202,11 +249,89 @@ export interface StoredCheckIn extends CheckInFields {
 
 /** Before- and after-session check-ins, on the user's live sessions. */
 export interface CheckInStore {
+  /** The live check-ins of one of the user's live sessions, oldest first. Empty for a session that is not theirs. */
+  forSession(userId: string, sessionId: string): Promise<StoredCheckIn[]>;
   /** Idempotent on the id: an existing id is reported with the stored check-in when it is this user's. */
   create(
     userId: string,
     checkIn: StoredCheckIn,
   ): Promise<{ status: "created"; checkIn: StoredCheckIn } | { status: "exists"; mine: true; checkIn: StoredCheckIn } | { status: "exists"; mine: false } | { status: "no_session" }>;
+}
+
+/** Why a stored summary is the template: a remembered failed attempt. */
+export type SummaryReason = "check_failed" | "ai_unavailable";
+
+/** One run's stored summary. `text` is the model's paragraph, or the template for a remembered failure. */
+export interface StoredSummary {
+  activityId: string;
+  factsHash: string;
+  promptVersion: string;
+  model: string;
+  source: "ai" | "template";
+  reason?: SummaryReason;
+  text: string;
+  createdAt: string;
+}
+
+/** Cached run summaries (derived data; not synced or exported). Scoped to the user: another user's activity has none. */
+export interface SummaryStore {
+  get(userId: string, activityId: string): Promise<StoredSummary | undefined>;
+  /** Replaces the activity's summary. Nothing is written when the activity is not the user's (or is gone). */
+  put(userId: string, summary: StoredSummary): Promise<void>;
+}
+
+/** Why a narrator could not answer: its allowance is used up, it failed, or it took too long. Never carries text. */
+export class NarratorError extends Error {
+  override name = "NarratorError";
+  constructor(readonly kind: "quota" | "unavailable" | "timeout") {
+    super(kind);
+  }
+}
+
+/** The model behind run summaries: system and user text in, the model's raw answer out. Throws NarratorError. */
+export interface RunNarrator {
+  /** Recorded with a stored summary. */
+  readonly model: string;
+  narrate(prompt: { system: string; user: string }): Promise<unknown>;
+}
+
+/** Run summary settings that come from the deployment, not the user. */
+export interface SummaryConfig {
+  /** The `AI_SUMMARIES` kill switch: off means the template only and no model call. */
+  aiEnabled: boolean;
+  /** Model calls a day across all accounts; stays under the Workers AI free allowance. */
+  dailyCallCap: number;
+}
+
+export type ProposalAccept = { ok: true; planId: string } | ProposalFailure;
+
+/**
+ * Proposals (design §6.6): what the engine suggests, kept until the user accepts or dismisses it. A pending proposal
+ * becomes stale when its plan's `contentRevision` moves past `baseContentRevision`. Reads (`list`, `usedKeys`) report
+ * that as soon as it happens; `markStale` writes it (moving `updatedAt`) so a sync pull can carry it. Accept and
+ * dismiss check it again inside their transaction, so a proposal built on an old plan is never applied.
+ */
+export interface ProposalStore {
+  /**
+   * Stores the proposals, all for one plan. Nothing is written, and false returned, when the plan is gone or its
+   * `contentRevision` is no longer the one they were built on.
+   */
+  create(userId: string, proposals: StoredProposal[]): Promise<boolean>;
+  /** A plan's proposals with this status, newest first (at most 200). One whose plan has moved is `stale`, not `pending`. */
+  list(userId: string, planId: string, status: ProposalStatus): Promise<StoredProposal[]>;
+  /** The keys of the plan's adjustment proposals that still count: pending (not stale), accepted or dismissed. */
+  usedKeys(userId: string, planId: string): Promise<string[]>;
+  /** The plan's check-ins that are live, on live sessions: what the engine looks at. */
+  checkInsForPlan(userId: string, planId: string): Promise<StoredCheckIn[]>;
+  /** Marks the user's pending proposals whose plan has moved as stale. */
+  markStale(userId: string, now: string): Promise<void>;
+  dismiss(userId: string, proposalId: string, now: string): Promise<{ ok: true; proposal: StoredProposal } | ProposalFailure>;
+  /**
+   * Applies the proposal to its plan in one transaction and marks it accepted. Changes to user-owned sessions are
+   * skipped unless `includeUserOwned`. A deleted session is tombstoned and its match unlinked; the plan's
+   * `contentRevision` moves once (and its `revision` when plan-level changes apply).
+   */
+  accept(userId: string, proposalId: string, includeUserOwned: boolean, now: string): Promise<ProposalAccept>;
 }
 
 /** Where a pull stopped in one table: rows are ordered by `updatedAt`, then `id`. */
@@ -220,6 +345,7 @@ export interface SyncCursor {
   plans?: SyncPosition;
   sessions?: SyncPosition;
   checkins?: SyncPosition;
+  proposals?: SyncPosition;
 }
 
 export interface SyncChanges {
@@ -227,6 +353,8 @@ export interface SyncChanges {
   plans: StoredPlan[];
   sessions: StoredSession[];
   checkins: StoredCheckIn[];
+  /** Tombstones included. */
+  proposals: StoredProposal[];
   /** Where the next pull continues. */
   cursor: SyncCursor;
   /** A table has more rows after `cursor`. */
@@ -250,10 +378,10 @@ export interface SyncStore {
   /** Remembers applied operations; a key already stored is left as it was. One batch. */
   recordOps(userId: string, ops: AppliedOp[], now: string): Promise<void>;
   /**
-   * Rows changed after `cursor` (tombstones included), at most the given number per table. Four queries: plans,
-   * their weeks, sessions and check-ins.
+   * Rows changed after `cursor` (tombstones included), at most the given number per table. Five queries: plans,
+   * their weeks, sessions, check-ins and proposals.
    */
-  changesSince(userId: string, cursor: SyncCursor, limits: { plans: number; sessions: number; checkins: number }): Promise<SyncChanges>;
+  changesSince(userId: string, cursor: SyncCursor, limits: { plans: number; sessions: number; checkins: number; proposals: number }): Promise<SyncChanges>;
 }
 
 /** Sends the one-time sign-in code. Dev logs it; production sends email. */
@@ -264,6 +392,8 @@ export interface EmailSender {
 export interface RateLimiter {
   /** Counts a hit in a fixed window. When over the limit, says how many seconds until the window ends. */
   hit(key: string, limit: number, windowSec: number, now: Date): Promise<{ allowed: boolean; retryAfterSec: number }>;
+  /** How many hits the key has in the current window, without counting one. */
+  peek(key: string, windowSec: number, now: Date): Promise<number>;
 }
 
 /** Randomness, kept behind a port so domain code and tests stay deterministic where they need to be. */
@@ -285,13 +415,19 @@ export interface Deps {
   health: HealthProbe;
   auth: AuthStore;
   profiles: ProfileStore;
+  accountExport: AccountExportStore;
   plans: PlanStore;
   activities: ActivityStore;
   matches: MatchStore;
   checkIns: CheckInStore;
+  summaries: SummaryStore;
+  proposals: ProposalStore;
   sync: SyncStore;
   email: EmailSender;
   rateLimiter: RateLimiter;
   ids: IdSource;
   authConfig: AuthConfig;
+  /** Absent means no model is wired (the Node entry): the generate endpoint answers the template with `ai_unavailable`. */
+  narrator?: RunNarrator;
+  summaryConfig: SummaryConfig;
 }

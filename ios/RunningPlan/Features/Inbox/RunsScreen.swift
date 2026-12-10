@@ -17,7 +17,14 @@ struct RunPicker: View {
                 ForEach(runs) { run in
                     Button { onPick(run) } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(run.headline).font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.ink.color)
+                            HStack(spacing: 8) {
+                                Text(run.headline).font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Palette.ink.color)
+                                if let tag = run.tag {
+                                    Text(tag).font(.system(size: 12, weight: .semibold)).foregroundStyle(Palette.blueText.color)
+                                        .padding(.vertical, 5).padding(.horizontal, 10).background(Palette.blueSoft.color, in: Capsule())
+                                        .accessibilityIdentifier("runpicker.tag")
+                                }
+                            }
                             Text(run.heading).font(.system(size: 13)).foregroundStyle(Palette.muted.color)
                         }
                         .frame(minHeight: Metrics.minTouchTarget, alignment: .leading)
@@ -39,8 +46,13 @@ struct RunPicker: View {
 /// Every imported run, matched or not, so a run can be moved to another session (or taken off one) from the run's side.
 struct RunsScreen: View {
     let store: InboxStore
+    let plans: PlanStore
     let onClose: () -> Void
+    /// What the back link says: "Import inbox" from the inbox, "Back" from Next or Goal and settings.
+    var backTitle = "Import inbox"
     @State private var picking: String?
+    /// The run whose details are open (issue #131).
+    @State private var details: String?
 
     var body: some View {
         let model = store.runs(today: PreviewViewModel.localToday())
@@ -49,13 +61,14 @@ struct RunsScreen: View {
                 Button(action: onClose) {
                     HStack(spacing: 8) {
                         Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold))
-                        Text("Import inbox").font(.system(size: 16, weight: .semibold))
+                        Text(backTitle).font(.system(size: 16, weight: .semibold))
                     }
                     .foregroundStyle(Palette.ink.color)
                     .frame(minHeight: Metrics.minTouchTarget)
                     .contentShape(Rectangle())
                 }
-                .accessibilityLabel("Back to Import inbox")
+                .accessibilityLabel(backTitle == "Back" ? "Back" : "Back to \(backTitle)")
+                .accessibilityIdentifier("runs.back")
                 Text("All imported runs")
                     .font(.system(size: 32, weight: .bold)).tracking(-0.6)
                     .foregroundStyle(Palette.ink.color)
@@ -68,17 +81,24 @@ struct RunsScreen: View {
                 }
                 if let error = store.error {
                     Text(error).font(.system(size: 14)).foregroundStyle(Palette.accentText.color).accessibilityIdentifier("runs.error")
+                    SignInAgainButton(message: error)
                 }
                 ForEach(model.rows) { row in
-                    RunCard(row: row, busy: store.busy, store: store, onPick: { picking = row.id })
+                    RunCard(row: row, busy: store.busy, store: store, onPick: { picking = row.id }, onDetails: { details = row.id })
                 }
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 24)
         }
         .background(Palette.bg.color.ignoresSafeArea())
-        .task { await store.loadAllRuns() }
+        // Also reads Health when access was given, so a run newer than the last import shows when opened from Next.
+        .task { await store.openSessionPage() }
         .refreshable { await store.loadAllRuns() }
+        .fullScreenCover(isPresented: Binding(get: { details != nil }, set: { if !$0 { details = nil } })) {
+            if let id = details {
+                RunDetailsScreen(inbox: store, plans: plans, activityId: id, heart: APIMaxHeartRateService(client: APIConfiguration.liveSignedInClient()), summaries: APIRunSummaryService(client: APIConfiguration.liveSignedInClient()), onClose: { details = nil })
+            }
+        }
         .sheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } })) {
             if let id = picking {
                 let choices = model.choices(for: id)
@@ -101,6 +121,7 @@ private struct RunCard: View {
     let busy: Bool
     let store: InboxStore
     let onPick: () -> Void
+    let onDetails: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -113,6 +134,7 @@ private struct RunCard: View {
             }
             Text(row.status.text).font(.system(size: 15, weight: .semibold)).foregroundStyle(statusColor)
                 .accessibilityIdentifier("runs.status")
+            SecondaryButton(title: "Run details", action: onDetails).accessibilityIdentifier("runs.details")
             HStack(spacing: 10) {
                 switch row.status {
                 case .matched(let sessionId, _):

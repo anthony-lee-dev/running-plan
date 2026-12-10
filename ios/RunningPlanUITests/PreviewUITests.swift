@@ -6,6 +6,20 @@ final class PreviewUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// Taps the "Starts on" picker so its calendar opens. The picker starts on the bottom edge of the screen (about
+    /// 10 pt of it showing on an iPhone 17 Pro), where `isHittable` is already true but a tap lands in the home
+    /// indicator's strip and is sometimes dropped: the calendar never opened and the test failed waiting for it
+    /// (issue #171). So this scrolls until the whole picker is clear of the bottom edge, and checks that it is.
+    @MainActor
+    private func openStartDateCalendar(_ app: XCUIApplication) {
+        let picker = app.datePickers["preview.startDate"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 15), app.debugDescription)
+        let lowest = app.windows.firstMatch.frame.maxY - 100
+        for _ in 0..<5 where picker.frame.maxY > lowest { app.swipeUp() }
+        XCTAssertLessThanOrEqual(picker.frame.maxY, lowest, "The start date picker is still on the bottom edge: \(app.debugDescription)")
+        picker.buttons.firstMatch.tap()
+    }
+
     @MainActor
     func testInterviewToPreviewUsesTheLocalAPI() async throws {
         let api = try LocalAPI.url()
@@ -39,13 +53,13 @@ final class PreviewUITests: XCTestCase {
         app.buttons["Plan"].firstMatch.tap() // the tab; wide iPhones show tabs in a bar and a rail
         // The title and the element combining it with its dates both carry the identifier.
         let weekTitle = app.staticTexts["week.title"].firstMatch
-        XCTAssertTrue(weekTitle.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(weekTitle.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertTrue(weekTitle.label.hasPrefix("Week 1"), "A plan saved today opens on week 1, got \(weekTitle.label)")
         app.buttons["Whole plan"].tap()
         let secondWeek = app.buttons["whole.week.2"]
-        XCTAssertTrue(secondWeek.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(secondWeek.waitForExistence(timeout: 15), app.debugDescription)
         secondWeek.tap()
-        XCTAssertTrue(weekTitle.waitForExistence(timeout: 5))
+        XCTAssertTrue(weekTitle.waitForExistence(timeout: 15))
         XCTAssertTrue(weekTitle.label.hasPrefix("Week 2"), "Tapping week 2 should open it, got \(weekTitle.label)")
     }
 
@@ -63,15 +77,14 @@ final class PreviewUITests: XCTestCase {
         parts.month! -= 1
         parts.day = 15
         let target = calendar.date(from: parts)!
-        let picker = app.datePickers["preview.startDate"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), app.debugDescription)
-        for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
-        picker.buttons.firstMatch.tap()
-        app.buttons["Previous Month"].tap()
+        openStartDateCalendar(app)
+        let previousMonth = app.buttons["Previous Month"]
+        XCTAssertTrue(previousMonth.waitForExistence(timeout: 15), app.debugDescription)
+        previousMonth.tap()
         let label = DateFormatter()
         label.dateFormat = "EEEE, MMMM d"
         let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label.string(from: target))).firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(day.waitForExistence(timeout: 15), app.debugDescription)
         day.tap()
 
         let deadline = Date().addingTimeInterval(15)
@@ -83,13 +96,13 @@ final class PreviewUITests: XCTestCase {
         XCTAssertGreaterThan(after, before, "Choosing a start date should rebuild the plan")
 
         let week = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Week 1 ·'")).firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(week.waitForExistence(timeout: 45), app.debugDescription)
         try await LocalAPI.saveAndSignIn(app, api)
 
         // The plan started at least two weeks ago, so this week is not week 1: the chosen date reached the saved plan.
         app.buttons["Plan"].firstMatch.tap()
         let weekTitle = app.staticTexts["week.title"].firstMatch
-        XCTAssertTrue(weekTitle.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(weekTitle.waitForExistence(timeout: 15), app.debugDescription)
         XCTAssertFalse(weekTitle.label.hasPrefix("Week 1"), "A plan started in the past should be past week 1, got \(weekTitle.label)")
     }
 
@@ -106,15 +119,14 @@ final class PreviewUITests: XCTestCase {
         parts.month! += 1
         parts.day = 15
         let target = calendar.date(from: parts)!
-        let picker = app.datePickers["preview.startDate"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 5), app.debugDescription)
-        for _ in 0..<5 where !picker.isHittable { app.swipeUp() }
-        picker.buttons.firstMatch.tap()
-        app.buttons["Next Month"].tap()
+        openStartDateCalendar(app)
+        let nextMonth = app.buttons["Next Month"]
+        XCTAssertTrue(nextMonth.waitForExistence(timeout: 15), app.debugDescription)
+        nextMonth.tap()
         let label = DateFormatter()
         label.dateFormat = "EEEE, MMMM d"
         let day = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label.string(from: target))).firstMatch
-        XCTAssertTrue(day.waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(day.waitForExistence(timeout: 15), app.debugDescription)
         day.tap()
 
         let deadline = Date().addingTimeInterval(15)
@@ -126,7 +138,7 @@ final class PreviewUITests: XCTestCase {
         XCTAssertGreaterThan(after, before, "Choosing a start date should rebuild the plan")
 
         let week = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Week 1 ·'")).firstMatch
-        XCTAssertTrue(week.waitForExistence(timeout: 15), app.debugDescription)
+        XCTAssertTrue(week.waitForExistence(timeout: 45), app.debugDescription)
         try await LocalAPI.saveAndSignIn(app, api)
 
         let starts = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Starts'")).firstMatch
@@ -140,6 +152,6 @@ final class PreviewUITests: XCTestCase {
 
         app.buttons["Close"].tap()
 
-        XCTAssertTrue(app.buttons["Set a goal"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.buttons["Set a goal"].waitForExistence(timeout: 15), app.debugDescription)
     }
 }

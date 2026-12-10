@@ -28,6 +28,7 @@ struct SessionScreen: View {
 
     @State private var editing = false
     @State private var pickingRun = false
+    @State private var runDetails: String?
     @State private var moving = false
     @State private var showWatchSettings = false
     @State private var busy = false
@@ -56,17 +57,23 @@ struct SessionScreen: View {
                 matchedRun: matched.map(RunMatchModel.row(for:)),
                 canMatchRun: inbox?.allRunsLoaded == true && matched == nil && RunMatchModel.canMatch(session, today: today),
                 onPickRun: { pickingRun = true },
-                onUnmatchRun: { if let inbox { Task { await inbox.unmatch(sessionId: sessionId) } } }
+                onUnmatchRun: { if let inbox { Task { await inbox.unmatch(sessionId: sessionId) } } },
+                onRunDetails: { runDetails = matched?.value2.id }
             )
+            .fullScreenCover(isPresented: Binding(get: { runDetails != nil }, set: { if !$0 { runDetails = nil } })) {
+                if let inbox, let id = runDetails {
+                    RunDetailsScreen(inbox: inbox, plans: plans, activityId: id, heart: APIMaxHeartRateService(client: APIConfiguration.liveSignedInClient()), summaries: APIRunSummaryService(client: APIConfiguration.liveSignedInClient()), onClose: { runDetails = nil })
+                }
+            }
             .task {
                 guard let inbox else { return }
-                await inbox.refresh()
-                await inbox.loadAllRuns()
+                // Read Health first (when access was already given), so a run newer than the last import can be matched.
+                await inbox.openSessionPage()
             }
             .sheet(isPresented: $pickingRun) {
                 if let inbox {
                     RunPicker(
-                        runs: RunMatchModel.candidates(for: session, in: inbox.activities).map(RunMatchModel.row(for:)),
+                        runs: inbox.matchCandidates(for: session).map(RunMatchModel.row(for:)),
                         onPick: { run in
                             pickingRun = false
                             Task { await inbox.rematch(activityId: run.id, sessionId: sessionId, label: InboxModel.label(session)) }
@@ -209,6 +216,7 @@ struct MoveSheet: View {
                     }
                     if let error {
                         Text(error).foregroundStyle(Palette.accentText.color)
+                        SignInAgainButton(message: error)
                     }
                 }
             }

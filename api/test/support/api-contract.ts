@@ -12,14 +12,7 @@ export interface ContractTarget {
 }
 
 /** Spec operations with no route yet. Remove one when its slice builds it, and add its cases. */
-export const NOT_BUILT = new Set([
-  "POST /v1/account/export",
-  "POST /v1/plans/{planId}/proposals:generate",
-  "GET /v1/plans/{planId}/proposals",
-  "POST /v1/proposals/{proposalId}:accept",
-  "POST /v1/proposals/{proposalId}:dismiss",
-  "GET /v1/plans/{planId}/reviews/{weekIndex}",
-]);
+export const NOT_BUILT = new Set<string>();
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -167,6 +160,29 @@ export function apiContract(name: string, setup: () => Promise<ContractTarget>) 
       await ok("GET /v1/profile", "/v1/profile", 401, { token: accessToken });
     });
 
+    it("account export: empty, then with a plan, a confirmed match and a check-in, and the rate limit", async () => {
+      const { accessToken: token } = await signIn();
+      const X = "/v1/account/export";
+      await ok("POST /v1/account/export", X, 401);
+      const empty = await ok("POST /v1/account/export", X, 200, { token });
+      expect(empty.json).toMatchObject({ email: EMAIL, plans: [], activities: [], checkins: [], proposals: [] });
+      await ok("POST /v1/plans", "/v1/plans", 201, { token, body: planBody(1) });
+      const up = await ok("POST /v1/activities:batch", "/v1/activities:batch", 200, { token, body: { activities: [run(1, "2026-11-03"), run(2, "2026-11-04")] } });
+      const [a1] = (up.json.results as { activityId: string }[]).map((r) => r.activityId);
+      await ok("PUT /v1/sessions/{sessionId}/match", `/v1/sessions/${id(211)}/match`, 200, { token, body: { activityId: a1, status: "confirmed" } });
+      await ok("POST /v1/sessions/{sessionId}/checkins", `/v1/sessions/${id(211)}/checkins`, 201, { token, body: { id: id(301), when: "after", feel: 4, effortFelt: 6, note: "ok" } });
+      const full = await ok("POST /v1/account/export", X, 200, { token });
+      expect(full.json.plans).toHaveLength(1);
+      expect(full.json.plans[0].sessions).toHaveLength(2);
+      expect(full.json.activities).toHaveLength(2);
+      expect(full.json.activities.find((a: Json) => a.id === a1).match).toMatchObject({ sessionId: id(211), status: "confirmed" });
+      expect(full.json.checkins).toHaveLength(1);
+      // Two used so far; the fifth still answers, the sixth is rate limited.
+      for (let i = 0; i < 3; i++) await ok("POST /v1/account/export", X, 200, { token });
+      const limited = await ok("POST /v1/account/export", X, 429, { token });
+      expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+    });
+
     it("profile: read, update, conflicts, unknown fields", async () => {
       const { accessToken: token } = await signIn();
       await ok("GET /v1/profile", "/v1/profile", 401);
@@ -190,6 +206,34 @@ export function apiContract(name: string, setup: () => Promise<ContractTarget>) 
         { token, body: { paces: { easy: { minSecPerKm: 380, maxSecPerKm: 420 }, extra: 1 } }, headers: { "if-match": `"${latest.json.revision}"` } },
         "/paces/extra",
       );
+      // Sections and pace ranges reject unknown keys too (the spec says so since 2.20).
+      for (const [body, field] of [
+        [{ heartRate: { maxBpm: 180, extra: 1 } }, "/heartRate/extra"],
+        [{ scheduling: { longRunDay: "sat", extra: 1 } }, "/scheduling/extra"],
+        [{ review: { frequency: "weekly", extra: 1 } }, "/review/extra"],
+      ] as const) {
+        const now = await ok("GET /v1/profile", "/v1/profile", 200, { token });
+        await rejected("PATCH /v1/profile", "/v1/profile", { token, body, headers: { "if-match": `"${now.json.revision}"` } }, field);
+      }
+      // A range with an unknown key: the API reports the range's own path, so check the 400 directly.
+      for (const body of [
+        { paces: { easy: { minSecPerKm: 380, maxSecPerKm: 420, extra: 1 } } },
+        { heartRate: { zones: [1, 2, 3, 4, 5].map((n) => ({ minBpm: 100 + n, maxBpm: 110 + n, extra: 1 })) } },
+      ]) {
+        expect(requestErrors("PATCH /v1/profile", body).length).toBeGreaterThan(0);
+        const now = await ok("GET /v1/profile", "/v1/profile", 200, { token });
+        expect((await call("PATCH /v1/profile", "/v1/profile", { token, body, headers: { "if-match": `"${now.json.revision}"` } })).status).toBe(400);
+      }
+      // Equal ends are a 400 here (the schema cannot say it; the description does).
+      const flat = await ok("GET /v1/profile", "/v1/profile", 200, { token });
+      await ok("PATCH /v1/profile", "/v1/profile", 400, { token, body: { paces: { easy: { minSecPerKm: 400, maxSecPerKm: 400 } } }, headers: { "if-match": `"${flat.json.revision}"` } });
+      // A section replaces the whole stored one: leaving maxBpm out clears it.
+      const set = await ok("GET /v1/profile", "/v1/profile", 200, { token });
+      const withMax = await ok("PATCH /v1/profile", "/v1/profile", 200, { token, body: { heartRate: { maxBpm: 185 } }, headers: { "if-match": `"${set.json.revision}"` } });
+      expect(withMax.json.heartRate).toEqual({ maxBpm: 185 });
+      const zones = [1, 2, 3, 4, 5].map((n) => ({ minBpm: 100 + n * 10, maxBpm: 109 + n * 10 }));
+      const replaced = await ok("PATCH /v1/profile", "/v1/profile", 200, { token, body: { heartRate: { zones } }, headers: { "if-match": `"${withMax.json.revision}"` } });
+      expect(replaced.json.heartRate).toEqual({ zones });
     });
 
     it("generate: a draft and bad input", async () => {
@@ -274,6 +318,17 @@ export function apiContract(name: string, setup: () => Promise<ContractTarget>) 
       await ok("DELETE /v1/sessions/{sessionId}/match", M, 200, { token });
       await ok("DELETE /v1/sessions/{sessionId}/match", M, 404, { token });
 
+      const summary = (activityId: string) => `/v1/activities/${activityId}/summary?today=2026-11-05`;
+      await ok("GET /v1/activities/{activityId}/summary", summary(a1!), 401);
+      await ok("GET /v1/activities/{activityId}/summary", summary(a1!), 200, { token });
+      await ok("GET /v1/activities/{activityId}/summary", summary(id(999)), 404, { token });
+      await ok("GET /v1/activities/{activityId}/summary", `/v1/activities/${a1}/summary`, 400, { token });
+      const generate = (activityId: string) => `/v1/activities/${activityId}/summary:generate?today=2026-11-05`;
+      await ok("POST /v1/activities/{activityId}/summary:generate", generate(a1!), 401);
+      await ok("POST /v1/activities/{activityId}/summary:generate", generate(a1!), 200, { token });
+      await ok("POST /v1/activities/{activityId}/summary:generate", generate(id(999)), 404, { token });
+      await ok("POST /v1/activities/{activityId}/summary:generate", `/v1/activities/${a1}/summary:generate`, 400, { token });
+
       const G = `/v1/plans/${id(101)}/progress`;
       await ok("GET /v1/plans/{planId}/progress", `${G}?today=2026-11-03`, 401);
       await ok("GET /v1/plans/{planId}/progress", `${G}?today=2026-11-03`, 200, { token });
@@ -326,6 +381,103 @@ export function apiContract(name: string, setup: () => Promise<ContractTarget>) 
       await ok("POST /v1/sync", S, 400, { token, body: { operations: [], cursor: "garbage!" } });
       await rejected("POST /v1/sync", S, { token, body: { operations: [], extra: 1 } }, "/extra");
       await rejected("POST /v1/sync", S, { token, body: { operations: [op(4, { kind: "session.delete", baseRevision: 1, extra: 1 })] } }, "/operations/0/extra");
+    });
+
+    it("proposals: generate, list, accept, dismiss, stale, and the sync pull", async () => {
+      const { accessToken: token } = await signIn();
+      await ok("POST /v1/plans", "/v1/plans", 201, { token, body: planBody(1) });
+      const P = `/v1/plans/${id(101)}`;
+      // A session for next week to lighten. The user added it, so a change to it is locked unless opted into.
+      await ok("POST /v1/plans/{planId}/sessions", `${P}/sessions`, 201, { token, body: easy(5, "2026-11-10") });
+      // Weekly (not Weekly plus urgent), so the pain flag below raises nothing by itself and the clock does not matter.
+      const profile = await ok("GET /v1/profile", "/v1/profile", 200, { token });
+      await ok("PATCH /v1/profile", "/v1/profile", 200, { token, body: { review: { frequency: "weekly" } }, headers: { "if-match": `"${profile.json.revision}"` } });
+      await ok("POST /v1/sessions/{sessionId}/checkins", `/v1/sessions/${id(211)}/checkins`, 201, { token, body: { id: id(301), when: "after", feel: 2, effortFelt: 8, pain: true } });
+
+      const generate = `${P}/proposals:generate`;
+      const now = { today: "2026-11-06" };
+      await ok("POST /v1/plans/{planId}/proposals:generate", generate, 401, { body: now });
+      expect((await call("POST /v1/plans/{planId}/proposals:generate", generate, { token, body: {} })).status).toBe(400);
+      await ok("POST /v1/plans/{planId}/proposals:generate", `/v1/plans/${id(199)}/proposals:generate`, 404, { token, body: now });
+      // The control call of `rejected` is a valid generate: it makes the pain proposal.
+      const made = await rejected("POST /v1/plans/{planId}/proposals:generate", generate, { token, body: { ...now, extra: 1 } }, "/extra");
+      expect(made.json.proposals).toMatchObject([{ kind: "adjustment", urgent: true, status: "pending", baseContentRevision: 2 }]);
+      const pain = made.json.proposals[0];
+      expect((await ok("POST /v1/plans/{planId}/proposals:generate", generate, 200, { token, body: now })).json.proposals).toEqual([]); // not made twice
+
+      await rejected(
+        "POST /v1/plans/{planId}/proposals:generate",
+        generate,
+        { token, body: { ...now, interview: { goal: { distance: "5k", extra: 1 } } } },
+        "/interview/goal/extra",
+      );
+      const rerun = await ok("POST /v1/plans/{planId}/proposals:generate", generate, 200, { token, body: { ...now, interview: { goal: { distance: "10k" }, weeklyDistanceM: 20000 } } });
+      expect(rerun.json.proposals).toMatchObject([{ kind: "interview_rerun", urgent: false, status: "pending" }]);
+      expect(rerun.json.proposals[0].planChanges).toMatchObject({ goal: { type: "10k" } });
+
+      const list = `${P}/proposals`;
+      await ok("GET /v1/plans/{planId}/proposals", list, 401);
+      await ok("GET /v1/plans/{planId}/proposals", `/v1/plans/${id(199)}/proposals`, 404, { token });
+      expect((await ok("GET /v1/plans/{planId}/proposals", list, 200, { token })).json.proposals.length).toBeGreaterThanOrEqual(2);
+      await ok("GET /v1/plans/{planId}/proposals", `${list}?status=accepted`, 200, { token });
+
+      // The weekly review carries the pending proposals (the Proposal schema is checked inside it) and the inbox count.
+      const R = `${P}/reviews`;
+      await ok("GET /v1/plans/{planId}/reviews/{weekIndex}", `${R}/0?today=2026-11-09`, 401);
+      await ok("GET /v1/plans/{planId}/reviews/{weekIndex}", `/v1/plans/${id(199)}/reviews/0?today=2026-11-09`, 404, { token });
+      await ok("GET /v1/plans/{planId}/reviews/{weekIndex}", `${R}/51?today=2026-11-09`, 404, { token });
+      const reviewed = await ok("GET /v1/plans/{planId}/reviews/{weekIndex}", `${R}/0?today=2026-11-09`, 200, { token });
+      expect(reviewed.json).toMatchObject({ planId: id(101), weekIndex: 0, looseEnds: { inboxActivities: 0 } });
+      expect(reviewed.json.proposals.length).toBeGreaterThanOrEqual(2);
+      expect(reviewed.json.summary.checkIns).toMatchObject({ count: 1, painFlags: 1 });
+
+      // Accepting the pain proposal (with the user-owned session) moves the plan, so the re-run is stale.
+      const accept = (p: Json) => `/v1/proposals/${p.id}:accept`;
+      await ok("POST /v1/proposals/{proposalId}:accept", accept(pain), 401);
+      await ok("POST /v1/proposals/{proposalId}:accept", `/v1/proposals/${id(399)}:accept`, 404, { token });
+      const accepted = await ok("POST /v1/proposals/{proposalId}:accept", accept(pain), 200, { token, body: { includeUserOwned: true } });
+      expect(accepted.json).toMatchObject({ id: id(101), contentRevision: 3 });
+      await ok("POST /v1/proposals/{proposalId}:accept", accept(pain), 409, { token });
+      const stale = rerun.json.proposals[0];
+      await ok("POST /v1/proposals/{proposalId}:accept", accept(stale), 409, { token });
+      await ok("POST /v1/proposals/{proposalId}:dismiss", `/v1/proposals/${stale.id}:dismiss`, 409, { token });
+      // Two re-runs are stale: this one and the control call of `rejected` above.
+      const staleList = (await ok("GET /v1/plans/{planId}/proposals", `${list}?status=stale`, 200, { token })).json.proposals as Json[];
+      expect(staleList.map((p) => p.id)).toContain(stale.id);
+      expect(staleList.every((p) => p.status === "stale")).toBe(true);
+
+      // A new re-run can be dismissed once.
+      const again = await ok("POST /v1/plans/{planId}/proposals:generate", generate, 200, { token, body: { ...now, interview: { goal: { distance: "5k" } } } });
+      const dismiss = (p: Json) => `/v1/proposals/${p.id}:dismiss`;
+      await ok("POST /v1/proposals/{proposalId}:dismiss", dismiss(again.json.proposals[0]), 401);
+      await ok("POST /v1/proposals/{proposalId}:dismiss", `/v1/proposals/${id(399)}:dismiss`, 404, { token });
+      const dismissed = await ok("POST /v1/proposals/{proposalId}:dismiss", dismiss(again.json.proposals[0]), 200, { token });
+      expect(dismissed.json).toMatchObject({ status: "dismissed" });
+      await ok("POST /v1/proposals/{proposalId}:dismiss", dismiss(again.json.proposals[0]), 409, { token });
+
+      // Accepting an interview re-run rebuilds the weeks after the current one: a bigger batch of deletes and creates plus
+      // plan-level changes. The response (plan detail with warnings) has to fit the spec as well.
+      const second = `/v1/plans/${id(102)}`;
+      await ok("POST /v1/plans", "/v1/plans", 201, { token, body: planBody(2, { sessions: [easy(61, "2026-11-03"), easy(62, "2026-11-12"), easy(63, "2026-11-19")] }) });
+      const interview = { goal: { distance: "10k" }, weeklyDistanceM: 20000, runsPerWeek: 4, runningHistory: "1_to_3_years" };
+      const rebuilt = await ok("POST /v1/plans/{planId}/proposals:generate", `${second}/proposals:generate`, 200, { token, body: { ...now, interview } });
+      const [big] = rebuilt.json.proposals;
+      expect(big.changes.filter((c: Json) => c.op === "delete").map((c: Json) => c.sessionId).sort()).toEqual([id(262), id(263)]);
+      const applied = await ok("POST /v1/proposals/{proposalId}:accept", `/v1/proposals/${big.id}:accept`, 200, { token });
+      const ids = applied.json.sessions.map((s: Json) => s.id);
+      expect(ids).toContain(id(261)); // before this week: kept
+      expect(ids).not.toContain(id(262));
+      expect(ids).not.toContain(id(263));
+      expect(applied.json.sessions.filter((s: Json) => s.date >= "2026-11-09" && s.owner === "system").length).toBeGreaterThan(8);
+      expect(applied.json).toMatchObject({ goal: { type: "10k" }, revision: 2, contentRevision: 2, engine: { presetId: "10k", interview: { runsPerWeek: 4 } } });
+      expect(applied.json.weekCount).toBeGreaterThan(8);
+      expect(Math.max(...applied.json.weeks.map((w: Json) => w.index))).toBeLessThan(applied.json.weekCount);
+      const reread = await ok("GET /v1/plans/{planId}", second, 200, { token });
+      expect(reread.json.sessions.length).toBe(applied.json.sessions.length);
+
+      // The sync pull carries them all, a stale one marked as such.
+      const pulled = await ok("POST /v1/sync", "/v1/sync", 200, { token, body: { operations: [] } });
+      expect(pulled.json.changes.proposals.map((p: Json) => p.status).sort()).toEqual(["accepted", "accepted", "dismissed", "stale", "stale"]);
     });
 
     it("operations listed as not built have no route yet", async () => {

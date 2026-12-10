@@ -26,6 +26,36 @@ struct HealthWorkoutMapperTests {
         #expect(fields.sourceApp == "Apple Watch")
     }
 
+    // Issue #131: the climb comes from the workout's metadata; a bad value is dropped, not sent.
+    @Test func elevationGainIsUploadedWhenInRangeAndDroppedOtherwise() throws {
+        var w = workout()
+        w.elevationGainM = 41.6
+        #expect(try #require(HealthWorkoutMapper.input(w)).value1.elevationGainM == 42)
+        w.elevationGainM = 20_000
+        #expect(try #require(HealthWorkoutMapper.input(w)).value1.elevationGainM == nil)
+        w.elevationGainM = nil
+        #expect(try #require(HealthWorkoutMapper.input(w)).value1.elevationGainM == nil)
+    }
+
+    // Issue #134: the API refuses a whole batch when one sourceApp is over 64 UTF-16 units (JavaScript's length), and
+    // Swift's prefix(64) counts characters, so one app with an emoji name would stop every later import.
+    @Test func aSourceNameIsCutToTheServersLengthInUTF16Units() throws {
+        let label = HealthWorkoutMapper.sourceLabel(sourceName: String(repeating: "🏃", count: 60), productType: nil)
+        #expect(label.utf16.count <= 64)
+        #expect(!label.isEmpty)
+        let record = try #require(HealthWorkoutMapper.input(workout(product: nil, source: String(repeating: "🏃", count: 60)))).value1
+        #expect((record.sourceApp ?? "").utf16.count <= 64)
+    }
+
+    // The Oct 31 2026 Watch run of issue #134 (4.42 km in 30:08). Documents that nothing in the mapping depends on a
+    // workout's name; HealthKit's own name is never read.
+    @Test func aWatchRunOf442KmMapsAsARun() throws {
+        let fields = try #require(HealthWorkoutMapper.input(workout("hk-oct31", duration: 1808, distance: 4420, zone: "America/Toronto"))).value1
+        #expect(fields.workoutType == .running)
+        #expect(fields.durationSec == 1808)
+        #expect(fields.distanceM == 4420)
+    }
+
     @Test func otherAppsKeepTheirName() {
         #expect(HealthWorkoutMapper.sourceLabel(sourceName: "Garmin Connect", productType: nil) == "Garmin Connect")
         #expect(HealthWorkoutMapper.sourceLabel(sourceName: "Nike Run Club", productType: "iPhone16,1") == "Nike Run Club")
@@ -134,6 +164,10 @@ private struct FakeHealth: HealthImporting {
     var isAvailable = true
     var asks = true
     var found: [HealthWorkout] = []
+    var byId: [String: HealthWorkout] = [:]
+    var samples: RunSamples?
+    func workout(uuid: String) async throws -> HealthWorkout? { byId[uuid] }
+    func samples(forWorkout uuid: String) async throws -> RunSamples? { samples }
     func needsAccess() async -> Bool { asks }
     func requestAccess() async throws {}
     func workouts(since: Date) async throws -> [HealthWorkout] { found }
@@ -252,6 +286,84 @@ struct InboxStoreTests {
         let (store, service, _, _) = try await make(health: FakeHealth(asks: false, found: [workout("hk-1")]))
         await store.load()
         #expect(await service.uploads == [["hk-1"]])
+    }
+
+    // Issue #134: the session page's "Match a run" listed only what the server already held, never reading Health.
+    @Test func openingASessionPageImportsFromHealthWhenAccessWasGiven() async throws {
+        let (store, service, _, _) = try await make(health: FakeHealth(asks: false, found: [workout("hk-oct31")]))
+        await store.openSessionPage()
+        #expect(await service.uploads == [["hk-oct31"]])
+        #expect(store.allRunsLoaded)
+    }
+
+    // Issue #131: opening a run's details re-reads it from Health and uploads only when Health now has a field the
+    // stored run lacks (the server keeps the match and fills the gap).
+    @Test func backfillUploadsARunThatGainedAFieldAndSkipsOneThatDidNot() async throws {
+        var richer = workout("hk-a1")
+        richer.elevationGainM = 55
+        let (store, service, _, _) = try await make(health: FakeHealth(asks: false, byId: ["hk-a1": richer, "hk-a2": workout("hk-a2", avg: 148, max: nil)]))
+        let stored = try activityFixture(id: "a1", date: "2026-10-26")
+        let complete = try activityFixture(id: "a2", date: "2026-10-26")
+        await service.setEverything([stored, complete])
+        await store.loadAllRuns()
+
+        await store.backfill(activityId: "a1")
+        #expect(await service.uploads == [["hk-a1"]])
+        await store.backfill(activityId: "a2")
+        #expect(await service.uploads == [["hk-a1"]], "nothing new to fill in")
+    }
+
+    // Issue #131: the splits skeleton shows while Health is read, then goes; weather comes from the same read.
+    @Test func detailsLoadSplitsAndWeatherThenStopLoading() async throws {
+        var samples = RunSamples()
+        samples.distance = (0..<20).map { DistanceSample(start: Double($0) * 100, end: Double($0 + 1) * 100, meters: 250) }
+        samples.weather = RunWeather(temperatureC: 12, humidityPercent: 70, condition: "Cloudy")
+        let (store, service, _, _) = try await make(health: FakeHealth(asks: false, samples: samples))
+        await service.setEverything([try activityFixture(id: "a1", date: "2026-10-26")])
+        await store.loadAllRuns()
+        let details = RunDetailsStore(inbox: store, heart: nil, expectsSamples: true)
+        #expect(details.loading)
+        await details.open(activityId: "a1")
+        #expect(!details.loading)
+        #expect(!details.splits.isEmpty)
+        #expect(details.weather?.text == "Cloudy · 12°C · 70% humidity")
+    }
+
+    @Test func detailsStopLoadingWhenHealthHasNothing() async throws {
+        let (store, service, _, _) = try await make(health: FakeHealth(asks: true))
+        await service.setEverything([try activityFixture(id: "a1", date: "2026-10-26")])
+        await store.loadAllRuns()
+        let details = RunDetailsStore(inbox: store, heart: nil, expectsSamples: true)
+        await details.open(activityId: "a1")
+        #expect(!details.loading)
+        #expect(details.splits.isEmpty)
+        #expect(details.weather == nil)
+    }
+
+    @Test func onlyAHealthRunOnADeviceWithHealthStartsWithASkeleton() throws {
+        let health = try activityFixture(id: "a1", date: "2026-10-26")
+        #expect(RunDetailsStore.expectsSamples(health, healthAvailable: true))
+        #expect(!RunDetailsStore.expectsSamples(health, healthAvailable: false))
+        let walk = try activityFixture(id: "a2", date: "2026-10-26", type: "walking")
+        #expect(!RunDetailsStore.expectsSamples(walk, healthAvailable: true))
+    }
+
+    @Test func backfillNeverAsksForAccess()async throws {
+        let (store, service, _, _) = try await make(health: FakeHealth(asks: true, byId: ["hk-a1": workout("hk-a1")]))
+        await service.setEverything([try activityFixture(id: "a1", date: "2026-10-26", heartRate: nil)])
+        await store.loadAllRuns()
+        await store.backfill(activityId: "a1")
+        #expect(await service.uploads.isEmpty)
+    }
+
+    // Issue #134: the inbox list leaves out extra runs, so the picker must read the full run list.
+    @Test func matchCandidatesComeFromEveryRunNotOnlyTheInbox() async throws {
+        let (store, service, plans, mondayId) = try await make(activities: [])
+        let monday = try #require(plans.plan?.value2.sessions.first { $0.value1.id == mondayId })
+        await service.setEverything([try activityFixture(id: "oct31", date: "2026-10-27", disposition: "extra")])
+        await store.openSessionPage()
+        #expect(store.activities.isEmpty)
+        #expect(store.matchCandidates(for: monday).map(\.value2.id) == ["oct31"])
     }
 
     @Test func aManualRunIsUploadedOnceItsDateIsNotInTheFuture() async throws {

@@ -18,6 +18,9 @@ final class PlanStore {
     }
 
     private(set) var state: State = .loading
+    /// Tells "signed out" from "signed in with no plan", which both show `.empty`: only the first offers "Sign in".
+    /// Set by `load()`, and false once the server refuses the tokens.
+    private(set) var isSignedIn = true
     private let loader: PlanLoading
     private let account: SignInService
     private let writer: SessionWriting
@@ -54,7 +57,8 @@ final class PlanStore {
     var showsOfflineBanner: Bool { (sync?.isOffline ?? false) && pendingChanges > 0 }
 
     func load() async {
-        guard await account.isSignedIn else {
+        isSignedIn = await account.isSignedIn
+        guard isSignedIn else {
             set(.empty)
             return
         }
@@ -82,7 +86,9 @@ final class PlanStore {
         if plan == nil, !keepOnError { set(.loading) }
         do {
             set(try await fetch().map(State.loaded) ?? .empty)
+            isSignedIn = true // the server answered a signed-in call
         } catch PlanLoadError.signedOut {
+            isSignedIn = false
             set(.empty)
         } catch is CancellationError {
             // A cancelled load must not leave the spinner up for good.
@@ -189,6 +195,12 @@ final class PlanStore {
     /// A session the server changed outside this store's own edits (a match confirmed or undone).
     func replace(session: Components.Schemas.Session, planContentRevision: Int, warnings: [Components.Schemas.Warning]) {
         merge(.init(session: session, planContentRevision: planContentRevision, warnings: warnings))
+    }
+
+    /// The whole plan as the server has it after an accepted proposal. Ignored when it is not the plan shown.
+    func replace(plan: Components.Schemas.PlanDetail) {
+        guard let current = self.plan, current.value1.value1.id == plan.value1.value1.id else { return }
+        set(.loaded(plan))
     }
 
     /// Interim "Delete plan" (until Goal and settings, 3.7). On success, or when the plan is already gone, the store goes

@@ -1,7 +1,7 @@
 import type { Disposition, StoredActivity, WorkoutType, ActivitySource } from "../../domain/activities";
 import type { ActivityQuery, ActivityStore } from "../../ports";
 
-interface Row {
+export interface Row {
   id: string;
   source: ActivitySource;
   external_id: string;
@@ -23,7 +23,7 @@ interface Row {
 
 const optional = <K extends string>(key: K, value: string | number | null) => (value === null ? {} : ({ [key]: value } as Record<K, string | number>));
 
-function toActivity(r: Row): StoredActivity {
+export function toActivity(r: Row): StoredActivity {
   return {
     id: r.id,
     source: r.source,
@@ -114,5 +114,13 @@ export class D1ActivityStore implements ActivityStore {
       .bind(...binds, query.limit)
       .all<Row>();
     return results.map(toActivity);
+  }
+
+  async countInbox(userId: string) {
+    const row = await this.db
+      .prepare("SELECT COUNT(*) AS n FROM activities WHERE user_id = ? AND deleted_at IS NULL AND disposition = 'inbox'")
+      .bind(userId)
+      .first<{ n: number }>();
+    return row?.n ?? 0;
   }
 }
