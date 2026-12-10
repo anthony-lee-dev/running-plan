@@ -29,9 +29,11 @@ final class OfflineJourneyUITests: XCTestCase {
         let syncsBefore = try await LocalAPI.requestCount(api, "POST /v1/sync")
         let online = LocalAPI.launch(api, as: seed)
         try await waitForSync(api, after: syncsBefore)
+        // The app reloads the plan after an applied edit; leave it time to finish before the app is stopped.
+        try await Task.sleep(for: .seconds(2))
         let held = try await serverSessions(api, seed)
         XCTAssertTrue(held.contains { $0.title == "Offline one" }, "The offline edit did not sync (was '\(firstTitle)')")
-        XCTAssertFalse(online.otherElements["screen.conflict"].exists, "A lone edit must not ask anything")
+        XCTAssertFalse(online.descendants(matching: .any)["screen.conflict"].exists, "A lone edit must not ask anything")
         online.terminate()
 
         // 3. Edit another session offline, change it on the server meanwhile, then reconnect: the app asks.
@@ -43,10 +45,9 @@ final class OfflineJourneyUITests: XCTestCase {
         }
 
         let reconnected = LocalAPI.launch(api, as: seed)
-        XCTAssertTrue(reconnected.otherElements["screen.conflict"].waitForExistence(timeout: 30), reconnected.debugDescription)
+        XCTAssertTrue(reconnected.descendants(matching: .any)["screen.conflict"].waitForExistence(timeout: 30), reconnected.debugDescription)
         reconnected.buttons["conflict.keepMine"].tap()
-        let after = try await LocalAPI.requestCount(api, "POST /v1/sync")
-        XCTAssertGreaterThan(after, syncsBefore)
+        XCTAssertTrue(reconnected.buttons["conflict.keepMine"].waitForNonExistence(timeout: 15), "The sheet stayed after Keep mine")
         try await waitForTitle(api, seed, "Mine offline")
         reconnected.terminate()
     }

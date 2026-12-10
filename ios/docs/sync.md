@@ -25,8 +25,7 @@
   (the pull has no `warnings`). After edits are applied the plan is reloaded for its warnings. Proposals are kept in
   `OfflineState.proposals`, marked `stale` when `baseContentRevision` no longer matches (nothing draws them until #70).
 - Known limit: a pull can miss a row written by a request that raced it until that row changes again (`api/CLAUDE.md`).
-- Offline cannot be UI-tested against the local server (tokens are per host and port), so unit tests carry it
-  (`OfflineSyncTests`, `OfflinePlanStoreTests`, `EditQueueTests`, `SyncServiceTests`).
-- Journey test: `OfflineJourneyUITests` drives offline end to end. A Debug build started with `-api.offline YES`
-  (`APIConfiguration.liveTransport`, `NoConnectionTransport`) has no network; relaunching without it is coming back
-  online. It supersedes the "cannot be UI-tested" limit above for the main path; the unit tests still carry the edge cases.
+- Tests: the edge cases are unit tests (`OfflineSyncTests`, `OfflinePlanStoreTests`, `EditQueueTests`,
+  `SyncServiceTests`). `OfflineJourneyUITests` drives offline end to end against the local API: a Debug build started
+  with `-api.offline YES` (`APIConfiguration.liveTransport`, `NoConnectionTransport`) has no network, and relaunching
+  without it is coming back online (the offline copy is keyed by API host and account, so the launches must share both).
