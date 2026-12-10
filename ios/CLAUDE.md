@@ -129,6 +129,11 @@ feature's note. This file is only for what every iOS task needs.
   loads of 190 and over; a shard that started them at 70 had its slowest test at 44 s, not 136 s. Don't answer a
   slow-runner failure with longer waits in the tests: read the shard's "Runner load during the job" step first
   (`scripts/ci/runner-load.sh`, one line every 20 s, also in the failure artifact).
+- A shard that never started (issue #202): a job cancelled exactly 15 minutes after it began, with no steps and no log
+  (`gh run view <id> --json jobs` shows `steps: []`), usually the shard that began the second `build` finished. It is a
+  hosted runner that never came online, not a test failure. `.github/workflows/ios-ci-retry.yml` (decision in
+  `scripts/ci/rerun-decision.sh`) re-runs the failed jobs of such a run, at most twice; a shard with steps that failed,
+  a failed build or a cancelled run is never retried. If it still fails after that, `gh run rerun <run> --failed` by hand.
 
 ## Manual gates (agents list these in the PR body, the human ticks them)
 

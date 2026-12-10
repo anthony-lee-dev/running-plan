@@ -1,0 +1,33 @@
+name: ios-ci-retry
+# Re-runs an ios-ci run whose only failures are test shards that never started (issue #202): a hosted macOS runner was
+# assigned but never came online, and GitHub cancelled the job after 15 minutes with no steps and no log. The rule is in
+# scripts/ci/rerun-decision.sh (tested by scripts/test/ios-rerun-decision.test.sh): a shard that ran and failed, a failed
+# build, or a run cancelled as a whole is never retried, so the required `ios` check still fails on a real failure.
+# The re-run is a new attempt of the same run, so its `ios` result replaces the failed one. At most two retries.
+# workflow_run workflows run from the default branch and never check out the PR's code, so this needs no trust in the PR.
+on:
+  workflow_run:
+    workflows: [ios-ci]
+    types: [completed]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Re-run the shards that never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          decision="$(gh run view "$RUN_ID" --attempt "$ATTEMPT" --json conclusion,attempt,jobs | bash scripts/ci/rerun-decision.sh)"
+          echo "$decision"
+          if [[ "$decision" == retry* ]]; then gh run rerun "$RUN_ID" --failed; fi
