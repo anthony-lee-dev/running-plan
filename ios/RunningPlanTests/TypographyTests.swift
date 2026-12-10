@@ -95,4 +95,46 @@ struct TypographyTests {
         let fiveK = try render(.fiveK)
         #expect(BoardSnapshot.difference(tenK, fiveK) > 0.001, "which distance is selected should show at xxxLarge")
     }
+
+    // MARK: Rows must not clip at large sizes (issue #79)
+
+    /// The width a view needs when nothing wraps or squeezes, at a Dynamic Type size.
+    private func idealWidth<V: View>(_ view: V, _ size: DynamicTypeSize) -> CGFloat {
+        let host = UIHostingController(rootView: view.fixedSize().environment(\.dynamicTypeSize, size))
+        return host.sizeThatFits(in: CGSize(width: 100_000, height: 3000)).width
+    }
+
+    @Test(arguments: [DynamicTypeSize.large, .accessibility3, .accessibility5], [CGFloat(375), 390])
+    func aNumberInputFitsItsCardWithoutSqueezing(size: DynamicTypeSize, screenWidth: CGFloat) {
+        // 20 pt margins; the card padding is part of the ideal width. 375 pt is the smallest iPhone iOS 17 runs on.
+        let room: CGFloat = screenWidth - 40
+        let empty = NumberInput(label: "Max heart rate", unit: "bpm", value: nil, start: 180, range: 100...230) { _ in }
+        let filled = NumberInput(label: "Max heart rate", unit: "bpm", value: 180, start: 180, range: 100...230) { _ in }
+        let emptyWidth = idealWidth(empty, size)
+        let filledWidth = idealWidth(filled, size)
+        #expect(emptyWidth <= room, "the empty row needs \(emptyWidth) pt of \(room) at \(size), so its button or number would clip")
+        #expect(filledWidth <= room, "the stepper row needs \(filledWidth) pt of \(room) at \(size), so its number or control would clip")
+    }
+
+    @Test(arguments: [DynamicTypeSize.accessibility3, .accessibility5])
+    func theInterviewHeaderStacksAtAccessibilitySizes(size: DynamicTypeSize) {
+        let label = "Question 6 of 12 · about 2 minutes"
+        let header = InterviewHeader(progress: 0.5, label: label, onBack: {}, onSkip: {})
+        // Back and Skip on one row, the progress bar and its label full width below. In one squeezed row the bar and the
+        // label share what Back and Skip leave, so the header comes out shorter than this.
+        let stacked = VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
+                Spacer()
+                Button("Skip") {}.font(.inter(15, .semibold)).frame(minHeight: 44)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: 0.5)
+                Text(label).font(.inter(12))
+            }
+        }
+        let actual = height(header, at: size)
+        let expected = height(stacked, at: size)
+        #expect(actual >= expected * 0.97, "the header is \(actual) pt tall at \(size); stacked it needs about \(expected)")
+    }
 }
