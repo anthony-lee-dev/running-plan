@@ -15,7 +15,7 @@ body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#F5F1E6}
 a{text-decoration:none;color:inherit}
 </style>
 </helmet>
-<div style="width:390px;min-height:1040px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
+<div style="width:390px;min-height:1250px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
   <div style="padding:62px 20px 0;display:flex;flex-direction:column;gap:16px;flex:1">
     <header style="display:flex;flex-direction:column;gap:6px">
       <h1 style="margin:0;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:30px;font-weight:700;letter-spacing:-0.02em">Progress</h1>
@@ -28,6 +28,22 @@ a{text-decoration:none;color:inherit}
         <span style="font-size:12px;font-weight:600;background:#4FC79A;color:#0F2A20;padding:5px 10px;border-radius:99px">On track</span>
       </div>
       <p style="margin:0;font-size:14px;line-height:1.45;color:#BDEBD6">Your easy runs are landing right in range, and your tempo effort is a little quicker than week 1.</p>
+    </section>
+
+    <!-- #175: "Your running" is the home of the runs. The whole card is not the link; the "See all runs" row at its foot is (44 pt). The bars and the plan-week box that the card has today are #180's to remove or keep; this board draws the card without them. -->
+    <section style="background:var(--card);border-radius:24px;padding:18px 18px 6px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0;font-size:16px;font-weight:600">Your running</h2>
+        <div role="group" aria-label="Period" style="display:flex;background:var(--bg);border-radius:10px;padding:2px;font-size:13px;font-weight:600"><span style="padding:6px 14px;border-radius:8px;background:#4A4638;color:var(--ink)">Week</span><span style="padding:6px 14px;color:var(--muted)">Month</span></div>
+      </div>
+      <span style="font-size:13px;font-weight:600;color:var(--muted)">This week, Oct 26 to Nov 1</span>
+      <div style="display:flex;gap:10px">
+        <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums">8.3 km</span><span style="font-size:12px;color:var(--muted)">Distance</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums">55 min</span><span style="font-size:12px;color:var(--muted)">Time</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums">2</span><span style="font-size:12px;color:var(--muted)">Runs</span></div>
+      </div>
+      <span style="font-size:14px;color:var(--muted)">1.6 km more than last week.</span>
+      <a href="DK-Inbox.dc.html" style="min-height:48px;margin:0 -18px;padding:0 18px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600;color:var(--accent-text)"><span>See all runs</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
     </section>
 
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
@@ -63,7 +79,7 @@ a{text-decoration:none;color:inherit}
   </nav>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1040}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1250}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }
