@@ -93,6 +93,18 @@ enum LocalAPI {
     /// plan come from the UI-test API's `/__test/seed`, `startingOn` is the plan's start date (today by default).
     @MainActor
     static func signedInApp(_ api: URL, startingOn start: Date = Date()) async throws -> XCUIApplication {
+        launch(api, as: try await seed(api, startingOn: start))
+    }
+
+    /// A fresh account with a saved 10K plan, from `/__test/seed`.
+    struct Seed {
+        let accessToken: String
+        /// `access|refresh|userId`, for `-auth.seed`.
+        let tokens: String
+        let planId: String
+    }
+
+    static func seed(_ api: URL, startingOn start: Date = Date()) async throws -> Seed {
         let day = DateFormatter()
         day.calendar = Calendar(identifier: .gregorian)
         day.locale = Locale(identifier: "en_US_POSIX")
@@ -107,9 +119,16 @@ enum LocalAPI {
         let seed = try JSONDecoder().decode([String: String].self, from: data)
         let tokens = [seed["accessToken"], seed["refreshToken"], seed["userId"]].compactMap { $0 }
         XCTAssertEqual(tokens.count, 3)
+        return Seed(accessToken: seed["accessToken"] ?? "", tokens: tokens.joined(separator: "|"), planId: seed["planId"] ?? "")
+    }
 
+    /// Launches signed in as `seed`'s account and waits for Next to show the plan. `offline` starts the app with no
+    /// network (Debug builds, `-api.offline YES`); relaunch without it to come back online.
+    @MainActor
+    static func launch(_ api: URL, as seed: Seed, offline: Bool = false) -> XCUIApplication {
         let app = app(api, signedOut: true)
-        app.launchArguments += ["-auth.seed", tokens.joined(separator: "|")]
+        app.launchArguments += ["-auth.seed", seed.tokens]
+        if offline { app.launchArguments += ["-api.offline", "YES"] }
         app.launch()
         XCTAssertTrue(app.staticTexts["next.plan"].waitForExistence(timeout: 30), app.debugDescription)
         return app

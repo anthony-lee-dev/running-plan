@@ -6,7 +6,7 @@ Part of the iOS guide (`ios/CLAUDE.md` has the index). Read this before changing
 
 - `Features/Plan/`: `PlanStore` (owned by `RootView`, shared by the tabs) loads the active plan on launch and, after a
   save, the saved plan by id. Signed out or a 401 that survives the refresh shows the empty state ("Set a goal")
-  without an error; offline or a server error shows a retry. Kept in memory only: the on-device store is slice 5.
+  without an error; a server error shows a retry. Offline it opens on the plan as last seen (kept on the device by `OfflineSync`, see `ios/docs/sync.md`); with no copy yet it shows a retry.
 - The active plan is the most recently updated one on the first `listPlans` page. The list is ordered by start date
   then id, not by save time, so `updatedAt` picks the latest save. Session edits do not move a plan's `updatedAt`.
 - `PlanSchedule` is pure: it takes `today` as `YYYY-MM-DD` and counts weeks in calendar days from `startDate`, never

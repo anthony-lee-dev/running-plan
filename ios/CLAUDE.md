@@ -22,6 +22,7 @@ feature's note. This file is only for what every iOS task needs.
 | `Features/Preview`, `Features/Interview` | `ios/docs/preview.md` |
 | `Features/Account`, auth middleware, Keychain | `ios/docs/sign-in.md` |
 | `Features/Plan` | `ios/docs/plan.md` |
+| `Features/Sync`, offline edits, `PlanStore` sync | `ios/docs/sync.md` |
 | `Features/Session` | `ios/docs/session-editor.md` |
 | `Features/Goal` | `ios/docs/goal-settings.md` |
 | `Features/Watch` | `ios/docs/watch.md` |

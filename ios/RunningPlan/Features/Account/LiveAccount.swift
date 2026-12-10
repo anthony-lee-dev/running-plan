@@ -1,16 +1,27 @@
 import APIClient
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 
 extension APIConfiguration {
     /// The one session for this run's API base URL. Never make a second: see `AuthSession`.
     static let liveSession = AuthSession(
-        client: client(serverURL: baseURL, transport: URLSessionTransport()),
+        client: client(serverURL: baseURL, transport: liveTransport()),
         store: liveTokenStore(baseURL: baseURL, bundleID: Bundle.main.bundleIdentifier ?? "runningplan", defaults: .standard)
     )
 
     /// A client that signs its calls in through `liveSession`.
     static func liveSignedInClient() -> Client {
-        client(serverURL: baseURL, transport: URLSessionTransport(), middlewares: [AuthMiddleware(session: liveSession)])
+        client(serverURL: baseURL, transport: liveTransport(), middlewares: [AuthMiddleware(session: liveSession)])
+    }
+
+    /// The network. A Debug build started with `-api.offline YES` has none: every call fails as if the phone had no
+    /// connection, so a UI test can edit offline and relaunch without the flag to come back online.
+    static func liveTransport() -> ClientTransport {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "api.offline") { return NoConnectionTransport() }
+        #endif
+        return URLSessionTransport()
     }
 
     /// The Keychain store for this base URL. The `-auth.reset YES` launch argument signs out first: Keychain items
@@ -31,3 +42,11 @@ extension APIConfiguration {
         return store
     }
 }
+
+#if DEBUG
+struct NoConnectionTransport: ClientTransport {
+    func send(_ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String) async throws -> (HTTPResponse, HTTPBody?) {
+        throw URLError(.notConnectedToInternet)
+    }
+}
+#endif

@@ -10,7 +10,7 @@ Part of the iOS guide (`ios/CLAUDE.md` has the index). Read this before changing
   mirror `api/src/domain/strength.ts` in `ExerciseLibrary`; change both together.
 - Edits go straight to the API through `PlanStore.apply/create/delete` (`APISessionWriter`, `If-Match: "<revision>"`),
   and the server's copy of the session replaces ours, so the next edit sends the new revision. A 409 reloads the plan
-  and says so; offline is an inline error (the queue is slice 5).
+  and says so; offline the edit is queued (see `ios/docs/sync.md`).
 - Quick adjustments (`QuickAdjustment`): Shorter, Easier, Swap (move to another day of the week; what is there takes
   its place) and Skip. The server keeps `owner: system` for a status-only edit, so Skip also sends the unchanged
   `date` to make the session the user's. The amounts are starting values for the coach review (H.1).
