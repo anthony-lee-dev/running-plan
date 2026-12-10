@@ -27,3 +27,6 @@
 - Known limit: a pull can miss a row written by a request that raced it until that row changes again (`api/CLAUDE.md`).
 - Offline cannot be UI-tested against the local server (tokens are per host and port), so unit tests carry it
   (`OfflineSyncTests`, `OfflinePlanStoreTests`, `EditQueueTests`, `SyncServiceTests`).
+- Journey test: `OfflineJourneyUITests` drives offline end to end. A Debug build started with `-api.offline YES`
+  (`APIConfiguration.liveTransport`, `NoConnectionTransport`) has no network; relaunching without it is coming back
+  online. It supersedes the "cannot be UI-tested" limit above for the main path; the unit tests still carry the edge cases.
