@@ -20,6 +20,12 @@ export class D1RateLimiter implements RateLimiter {
     return { allowed: (row?.count ?? 1) <= limit, retryAfterSec: Math.max(1, start + windowSec - nowSec) };
   }
 
+  async prune(now: Date, longestWindowSec: number) {
+    const cutoff = Math.floor(now.getTime() / 1000) - longestWindowSec;
+    const result = await this.db.prepare("DELETE FROM rate_limits WHERE window_start <= ?").bind(cutoff).run();
+    return result.meta.changes;
+  }
+
   async peek(key: string, windowSec: number, now: Date) {
     const nowSec = Math.floor(now.getTime() / 1000);
     const start = nowSec - (nowSec % windowSec);

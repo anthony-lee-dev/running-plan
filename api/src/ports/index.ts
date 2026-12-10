@@ -65,6 +65,12 @@ export interface AuthStore {
   revokeFamily(familyId: string, at: string): Promise<void>;
   /** Removes the user and everything they own (account delete). */
   deleteUser(id: string): Promise<void>;
+  /**
+   * Housekeeping: deletes codes whose `expiresAt` is before `now`, and refresh tokens (rotated or revoked ones too) of
+   * families whose every token has expired. A rotated token's child outlives it, and replaying the old one must still
+   * find its family to revoke it, so an expired token stays while any token of its family is live.
+   */
+  pruneExpired(now: string): Promise<{ codes: number; refreshTokens: number }>;
 }
 
 /** One profile per user. Nothing is stored until the first save; until then the user has the default, revision 1. */
@@ -394,6 +400,8 @@ export interface RateLimiter {
   hit(key: string, limit: number, windowSec: number, now: Date): Promise<{ allowed: boolean; retryAfterSec: number }>;
   /** How many hits the key has in the current window, without counting one. */
   peek(key: string, windowSec: number, now: Date): Promise<number>;
+  /** Housekeeping: deletes counters whose window has ended, given the longest window any caller uses. Returns how many. */
+  prune(now: Date, longestWindowSec: number): Promise<number>;
 }
 
 /** Randomness, kept behind a port so domain code and tests stay deterministic where they need to be. */
