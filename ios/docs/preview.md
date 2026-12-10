@@ -49,4 +49,8 @@ Part of the iOS guide (`ios/CLAUDE.md` has the index). Read this before changing
   for SF Symbols; never `.system(size:)`. The design size picks the text style it scales with (`Typography.textStyle`).
 - Layouts must not assume a width: use `minHeight`/`minWidth`, and at `dynamicTypeSize.isAccessibilitySize` stack
   (OptionCard, weekday grid at 2 columns, `Self.pair` rows in Preview, `FlowLayout` for the phase legend).
+- Clip tests (`TypographyTests`): SwiftUI's accessibility tree is empty in a unit test, and a squeezed `Text` wraps rather than
+  reports a smaller frame, so test clipping by measuring. `idealWidth` (the view in `.fixedSize()`, proposed 100 000 pt) must fit
+  the 350 pt a card gets at large sizes (`NumberInput`), and a stacked header must be as tall as its stacked reference.
+  `NumberInput` (empty state) and `InterviewHeader` switch to a vertical `AnyLayout` at accessibility sizes.
 - Only Interview and Preview are converted; other screens still use fixed sizes.

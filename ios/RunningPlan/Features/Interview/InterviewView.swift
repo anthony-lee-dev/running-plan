@@ -60,32 +60,10 @@ struct InterviewView: View {
     // MARK: Chrome
 
     private var header: some View {
-        HStack(spacing: 12) {
-            Button {
-                if flow.canGoBack { flow.back() } else { onClose() }
-            } label: {
-                Image(systemName: "chevron.left")
-                    .scaledSymbol(20, .semibold)
-                    .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
-            }
-            .foregroundStyle(Palette.ink.color)
-            .accessibilityLabel("Back")
-            .padding(.leading, -10)
-
-            VStack(alignment: .leading, spacing: 6) {
-                ProgressView(value: flow.progress)
-                    .tint(Palette.accentBorder.color)
-                    .accessibilityHidden(true)
-                Text(flow.progressLabel)
-                    .font(.inter(12))
-                    .foregroundStyle(Palette.muted.color)
-            }
-
-            Button("Skip") { flow.skip() }
-                .font(.inter(15, .semibold))
-                .foregroundStyle(Palette.muted.color)
-                .frame(minHeight: Metrics.minTouchTarget)
-        }
+        InterviewHeader(
+            progress: flow.progress, label: flow.progressLabel,
+            onBack: { if flow.canGoBack { flow.back() } else { onClose() } }, onSkip: { flow.skip() }
+        )
     }
 
     private var footer: some View {
@@ -183,6 +161,61 @@ struct InterviewView: View {
     }
 }
 
+/// Back button, progress bar with its label, and Skip.
+struct InterviewHeader: View {
+    let progress: Double
+    let label: String
+    let onBack: () -> Void
+    let onSkip: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            // Back and Skip share a row; the bar and its label get the whole width below instead of what they leave.
+            VStack(alignment: .leading, spacing: 6) {
+                HStack { back; Spacer(); skip }
+                progressBlock
+            }
+        } else {
+            HStack(spacing: 12) {
+                back
+                progressBlock
+                skip
+            }
+        }
+    }
+
+    private var progressBlock: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ProgressView(value: progress)
+                .tint(Palette.accentBorder.color)
+                .accessibilityHidden(true)
+            Text(label)
+                .font(.inter(12))
+                .foregroundStyle(Palette.muted.color)
+        }
+    }
+
+    private var back: some View {
+        Button(action: onBack) {
+            Image(systemName: "chevron.left")
+                .scaledSymbol(20, .semibold)
+                .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
+        }
+        .foregroundStyle(Palette.ink.color)
+        .accessibilityLabel("Back")
+        .padding(.leading, -10)
+    }
+
+    private var skip: some View {
+        Button("Skip", action: onSkip)
+            .font(.inter(15, .semibold))
+            .foregroundStyle(Palette.muted.color)
+            .frame(minHeight: Metrics.minTouchTarget)
+    }
+}
+
 // MARK: - Components
 
 /// Option card from docs/design-notes.md: `card` fill, 2 pt `line` border, 76 pt tall; selected uses `accent-soft`.
@@ -240,15 +273,19 @@ struct NumberInput: View {
     let start: Int
     let range: ClosedRange<Int>
     let onChange: (Int) -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Group {
             if let value {
                 Stepper(value: Binding(get: { value }, set: { onChange($0) }), in: range) { amount(String(value)) }
             } else {
-                HStack {
+                // At accessibility sizes the number and the button stack, so neither is squeezed.
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+                layout {
                     amount("—")
-                    Spacer()
+                    if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                     Button("Start at \(start)") { onChange(start) }
                         .font(.inter(15, .semibold))
                         .foregroundStyle(Palette.accentText.color)

@@ -95,4 +95,76 @@ struct TypographyTests {
         let fiveK = try render(.fiveK)
         #expect(BoardSnapshot.difference(tenK, fiveK) > 0.001, "which distance is selected should show at xxxLarge")
     }
+
+    // MARK: Rows must not clip at large sizes (issue #79)
+
+    /// Frames, in the window, of the accessibility elements SwiftUI exposes for a view at a Dynamic Type size.
+    private func elementFrames<V: View>(_ view: V, at size: DynamicTypeSize) -> [(label: String, frame: CGRect)] {
+        let host = UIHostingController(rootView: view.environment(\.dynamicTypeSize, size).padding(.horizontal, 20))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: Self.width, height: 3000))
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.frame = window.bounds
+        host.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        host.view.layoutIfNeeded()
+        var found: [(String, CGRect)] = []
+        func walk(_ node: Any) {
+            if let view = node as? UIView {
+                for element in view.accessibilityElements ?? [] { walk(element) }
+                for sub in view.subviews { walk(sub) }
+                if view.accessibilityElements == nil {
+                    for i in 0..<view.accessibilityElementCount() where view.accessibilityElementCount() != NSNotFound {
+                        if let element = view.accessibilityElement(at: i) { walk(element) }
+                    }
+                }
+            } else if let object = node as? NSObject {
+                if let label = object.accessibilityLabel { found.append((label, object.accessibilityFrame)) }
+                let count = object.accessibilityElementCount()
+                if count != NSNotFound { for i in 0..<count { if let child = object.accessibilityElement(at: i) { walk(child) } } }
+            }
+        }
+        walk(host.view as Any)
+        return found
+    }
+
+    /// The width a view needs when nothing wraps or squeezes, at a Dynamic Type size.
+    private func idealWidth<V: View>(_ view: V, _ size: DynamicTypeSize) -> CGFloat {
+        let host = UIHostingController(rootView: view.fixedSize().environment(\.dynamicTypeSize, size))
+        return host.sizeThatFits(in: CGSize(width: 100_000, height: 3000)).width
+    }
+
+    @Test(arguments: [DynamicTypeSize.large, .accessibility3, .accessibility5])
+    func aNumberInputFitsItsCardWithoutSqueezing(size: DynamicTypeSize) {
+        // 390 pt screen with 20 pt margins; the card padding is part of the ideal width.
+        let room: CGFloat = 390 - 40
+        let empty = NumberInput(label: "Max heart rate", unit: "bpm", value: nil, start: 180, range: 100...230) { _ in }
+        let filled = NumberInput(label: "Max heart rate", unit: "bpm", value: 180, start: 180, range: 100...230) { _ in }
+        let emptyWidth = idealWidth(empty, size)
+        let filledWidth = idealWidth(filled, size)
+        #expect(emptyWidth <= room, "the empty row needs \(emptyWidth) pt of \(room) at \(size), so its button or number would clip")
+        #expect(filledWidth <= room, "the stepper row needs \(filledWidth) pt of \(room) at \(size), so its number or control would clip")
+    }
+
+    @Test(arguments: [DynamicTypeSize.accessibility3, .accessibility5])
+    func theInterviewHeaderStacksAtAccessibilitySizes(size: DynamicTypeSize) {
+        let label = "Question 6 of 12 · about 2 minutes"
+        let header = InterviewHeader(progress: 0.5, label: label, onBack: {}, onSkip: {})
+        // Back and Skip on one row, the progress bar and its label full width below. In one squeezed row the bar and the
+        // label share what Back and Skip leave, so the header comes out shorter than this.
+        let stacked = VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44)
+                Spacer()
+                Button("Skip") {}.font(.inter(15, .semibold)).frame(minHeight: 44)
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ProgressView(value: 0.5)
+                Text(label).font(.inter(12))
+            }
+        }
+        let actual = height(header, at: size)
+        let expected = height(stacked, at: size)
+        #expect(actual >= expected * 0.9, "the header is \(actual) pt tall at \(size); stacked it needs about \(expected)")
+    }
 }
