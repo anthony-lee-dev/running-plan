@@ -278,7 +278,15 @@ struct NumberInput: View {
     var body: some View {
         Group {
             if let value {
-                Stepper(value: Binding(get: { value }, set: { onChange($0) }), in: range) { amount(String(value)) }
+                let binding = Binding(get: { value }, set: { onChange($0) })
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 8) {
+                        amount(String(value))
+                        Stepper("\(label), \(value) \(unit)", value: binding, in: range).labelsHidden()
+                    }
+                } else {
+                    Stepper(value: binding, in: range) { amount(String(value)) }
+                }
             } else {
                 // At accessibility sizes the number and the button stack, so neither is squeezed.
                 let layout = dynamicTypeSize.isAccessibilitySize
