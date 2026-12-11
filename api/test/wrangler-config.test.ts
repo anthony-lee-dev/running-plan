@@ -26,4 +26,9 @@ describe("wrangler.toml", () => {
     // Ships on (human decision, 2026-11-11, after the device check). Setting "off" and deploying is the kill switch.
     expect(wranglerToml).toMatch(/^AI_SUMMARIES = "on"$/m);
   });
+
+  // Issue #78: the scheduled handler prunes expired rows; without the trigger it never runs.
+  it("runs the housekeeping once a day", () => {
+    expect(wranglerToml).toMatch(/^\[triggers\]\ncrons = \["\d{1,2} \d{1,2} \* \* \*"\]$/m);
+  });
 });

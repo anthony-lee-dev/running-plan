@@ -14,6 +14,7 @@ import { D1ProposalStore } from "./adapters/cloudflare/d1-proposal-store";
 import { D1SyncStore } from "./adapters/cloudflare/d1-sync-store";
 import { WorkersAiNarrator, type AiBinding } from "./adapters/cloudflare/workers-ai-narrator";
 import { D1RateLimiter } from "./adapters/cloudflare/d1-rate-limiter";
+import { pruneExpired } from "./housekeeping";
 import { LogEmailSender, systemClock, webIdSource } from "./adapters/memory";
 
 export interface Env {
@@ -78,5 +79,13 @@ export default {
       summaryConfig: { aiEnabled: env.AI_SUMMARIES === "on", dailyCallCap: dailyCap(env.AI_DAILY_CAP) },
     });
     return app.fetch(request, env, ctx);
+  },
+  /** Cron Trigger (`[triggers]` in wrangler.toml): housekeeping. Needs only the database, so it never depends on the secrets. */
+  async scheduled(controller: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(
+      pruneExpired({ auth: new D1AuthStore(env.DB), rateLimiter: new D1RateLimiter(env.DB) }, new Date(controller.scheduledTime)).then((r) =>
+        console.log(`pruned ${r.emailCodes} email codes, ${r.refreshTokens} refresh tokens, ${r.rateLimits} rate-limit windows`),
+      ).catch((e) => console.error("housekeeping prune failed", e)),
+    );
   },
 } satisfies ExportedHandler<Env>;

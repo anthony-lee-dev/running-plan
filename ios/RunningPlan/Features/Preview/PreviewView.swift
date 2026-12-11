@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// DK-Preview: the suggested plan before there is an account. System fonts until the font task.
+/// DK-Preview: the suggested plan before there is an account.
 struct PreviewView: View {
     let model: PreviewViewModel
     let onChangeAnswer: () -> Void
@@ -46,7 +46,7 @@ struct PreviewView: View {
     private func header(subtitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("PREVIEW · NOT SAVED YET")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.inter(12, .semibold))
                 .tracking(0.96)
                 .foregroundStyle(Palette.accentText.color)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -54,8 +54,8 @@ struct PreviewView: View {
                 .overlay(alignment: .trailing) {
                     Button(action: onClose) {
                         Image(systemName: "xmark")
-                            .font(.system(size: 18, weight: .semibold))
-                            .frame(width: Metrics.minTouchTarget, height: Metrics.minTouchTarget)
+                            .scaledSymbol(18, .semibold)
+                            .frame(minWidth: Metrics.minTouchTarget, minHeight: Metrics.minTouchTarget)
                             .contentShape(Rectangle())
                     }
                     .foregroundStyle(Palette.ink.color)
@@ -65,12 +65,12 @@ struct PreviewView: View {
                     .padding(.trailing, -12)
                 }
             Text("Your suggested plan")
-                .font(.system(size: 34, weight: .bold))
-                .tracking(-0.7)
+                .font(.bricolage(34))
+                .tracking(-0.02 * 34)
                 .foregroundStyle(Palette.ink.color)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
-                Text(subtitle).font(.system(size: 16)).foregroundStyle(Palette.muted.color)
+                Text(subtitle).font(.inter(16)).foregroundStyle(Palette.muted.color)
             }
         }
         .padding(.top, 8)
@@ -84,9 +84,9 @@ struct PreviewView: View {
         let latest = model.latestStart
         let aligned = model.current?.draft.startDate
         return card(spacing: 8) {
-            HStack {
-                Text("Starts on").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink.color)
-                Spacer()
+            Self.pair(leading: {
+                Text("Starts on").font(.inter(16, .semibold)).foregroundStyle(Palette.ink.color)
+            }, trailing: {
                 DatePicker(
                     "Starts on",
                     selection: Binding(
@@ -102,12 +102,12 @@ struct PreviewView: View {
                 .labelsHidden()
                 .colorScheme(.dark)
                 .accessibilityIdentifier("preview.startDate")
-            }
+            })
             Text("Today by default. Pick an earlier day if you've already started (sessions before today show as missed) or a later day to start then.")
-                .font(.system(size: 13)).foregroundStyle(Palette.muted.color)
+                .font(.inter(13)).foregroundStyle(Palette.muted.color)
             if let aligned, aligned != chosen {
                 Text("Your goal date moves the start to \(LocalDay.heading(aligned)), so the plan ends on it.")
-                    .font(.system(size: 13)).foregroundStyle(Palette.amberText.color)
+                    .font(.inter(13)).foregroundStyle(Palette.amberText.color)
                     .accessibilityIdentifier("preview.startAligned")
             }
         }
@@ -115,13 +115,13 @@ struct PreviewView: View {
 
     private func failure(_ message: String) -> some View {
         card {
-            Text(message).font(.system(size: 16)).foregroundStyle(Palette.ink.color).accessibilityIdentifier("preview.error")
+            Text(message).font(.inter(16)).foregroundStyle(Palette.ink.color).accessibilityIdentifier("preview.error")
             Button("Try again") { Task { await model.retry() } }
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inter(15, .semibold))
                 .foregroundStyle(Palette.accentText.color)
                 .frame(minHeight: Metrics.minTouchTarget)
             Button("Change an answer", action: onChangeAnswer)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.inter(15, .semibold))
                 .foregroundStyle(Palette.muted.color)
                 .frame(minHeight: Metrics.minTouchTarget)
         }
@@ -129,42 +129,42 @@ struct PreviewView: View {
 
     private func chart(_ preview: PlanPreview) -> some View {
         card(spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Weekly distance").font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink.color)
-                Spacer()
-                Text("km per week").font(.system(size: 13)).foregroundStyle(Palette.muted.color)
-            }
+            Self.pair(leading: {
+                Text("Weekly distance").font(.inter(16, .semibold)).foregroundStyle(Palette.ink.color)
+            }, trailing: {
+                Text("km per week").font(.inter(13)).foregroundStyle(Palette.muted.color)
+            })
             WeeklyBars(bars: preview.bars)
                 .frame(height: 130)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(preview.chartDescription)
-            HStack(spacing: 14) {
+            FlowLayout(spacing: 14) {
                 ForEach([PlanPreview.Phase.base, .build, .peak, .taper], id: \.self) { phase in
                     HStack(spacing: 6) {
                         RoundedRectangle(cornerRadius: 3).fill(WeeklyBars.color(phase)).frame(width: 12, height: 12)
-                        Text(phase.title).font(.system(size: 12)).foregroundStyle(Palette.muted.color)
+                        Text(phase.title).font(.inter(12)).foregroundStyle(Palette.muted.color)
                     }
                 }
             }
             .accessibilityHidden(true)
             if !preview.chartNote.isEmpty {
-                Text(preview.chartNote).font(.system(size: 14)).foregroundStyle(Palette.muted.color)
+                Text(preview.chartNote).font(.inter(14)).foregroundStyle(Palette.muted.color)
             }
         }
     }
 
     private func weekOne(_ preview: PlanPreview) -> some View {
         card(spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(preview.weekTitle).font(.system(size: 16, weight: .semibold)).foregroundStyle(Palette.ink.color)
-                Spacer()
-                Text(preview.weekPhase).font(.system(size: 13)).foregroundStyle(Palette.muted.color)
-            }
+            Self.pair(leading: {
+                Text(preview.weekTitle).font(.inter(16, .semibold)).foregroundStyle(Palette.ink.color)
+            }, trailing: {
+                Text(preview.weekPhase).font(.inter(13)).foregroundStyle(Palette.muted.color)
+            })
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 ForEach(preview.days) { day in
                     GridRow {
-                        Text(day.weekday).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.muted.color).frame(minWidth: 44, alignment: .leading)
-                        Text(day.text).font(.system(size: 15)).foregroundStyle(day.isRest ? Palette.muted.color : Palette.ink.color)
+                        Text(day.weekday).font(.inter(15, .semibold)).foregroundStyle(Palette.muted.color).frame(minWidth: 44, alignment: .leading)
+                        Text(day.text).font(.inter(15)).foregroundStyle(day.isRest ? Palette.muted.color : Palette.ink.color)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -172,9 +172,9 @@ struct PreviewView: View {
             if let sample = preview.sample {
                 Divider().overlay(Palette.line.color)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(sample.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.ink.color)
-                    Text(sample.detail).font(.system(size: 14)).monospacedDigit().foregroundStyle(Palette.muted.color)
-                    Text(sample.why).font(.system(size: 14)).foregroundStyle(Palette.muted.color)
+                    Text(sample.title).font(.inter(15, .semibold)).foregroundStyle(Palette.ink.color)
+                    Text(sample.detail).font(.inter(14)).monospacedDigit().foregroundStyle(Palette.muted.color)
+                    Text(sample.why).font(.inter(14)).foregroundStyle(Palette.muted.color)
                 }
             }
         }
@@ -189,13 +189,13 @@ struct PreviewView: View {
 
     private func notice(title: String, lines: [String], showChange: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Palette.amberTitle.color).accessibilityAddTraits(.isHeader)
+            Text(title).font(.inter(15, .semibold)).foregroundStyle(Palette.amberTitle.color).accessibilityAddTraits(.isHeader)
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-                Text(line).font(.system(size: 14)).foregroundStyle(Palette.amberText.color)
+                Text(line).font(.inter(14)).foregroundStyle(Palette.amberText.color)
             }
             if showChange {
                 Button("Change an answer", action: onChangeAnswer)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.inter(14, .semibold))
                     .foregroundStyle(Palette.amberLink.color)
                     .frame(minHeight: Metrics.minTouchTarget, alignment: .leading)
             }
@@ -212,7 +212,7 @@ struct PreviewView: View {
                     Text("Save your plan").opacity(saving ? 0 : 1)
                     if saving { ProgressView().tint(.white).accessibilityLabel("Saving your plan") }
                 }
-                .font(.system(size: 17, weight: .semibold))
+                .font(.inter(17, .semibold))
                 .frame(maxWidth: .infinity, minHeight: 56)
                 .background(Palette.accent.color, in: RoundedRectangle(cornerRadius: 18))
                 .foregroundStyle(.white)
@@ -221,14 +221,25 @@ struct PreviewView: View {
             .opacity(onSave == nil ? 0.4 : 1)
             .accessibilityIdentifier("preview.save")
             if let saveError {
-                Text(saveError).font(.system(size: 15)).foregroundStyle(Palette.amberText.color).accessibilityIdentifier("preview.saveError")
+                Text(saveError).font(.inter(15)).foregroundStyle(Palette.amberText.color).accessibilityIdentifier("preview.saveError")
             }
             Text("Sign in with your email to keep it. Unsaved previews are deleted after 24 hours.")
-                .font(.system(size: 13))
+                .font(.inter(13))
                 .multilineTextAlignment(.center)
                 .foregroundStyle(Palette.muted.color)
         }
         .padding(.top, 6)
+    }
+
+    /// A title and a value on one line, stacked when the line is too narrow (large Dynamic Type sizes).
+    private static func pair<Leading: View, Trailing: View>(
+        @ViewBuilder leading: () -> Leading, @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        let (first, second) = (leading(), trailing())
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) { first; Spacer(); second }
+            VStack(alignment: .leading, spacing: 6) { first; second }
+        }
     }
 
     private func card<Content: View>(spacing: CGFloat = 10, @ViewBuilder _ content: () -> Content) -> some View {
@@ -262,5 +273,39 @@ struct WeeklyBars: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+    }
+}
+
+/// Lays children out left to right and wraps to a new line when a row is full (the phase legend at large text sizes).
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = arrange(width: bounds.width, subviews: subviews)
+        for (subview, point) in zip(subviews, result.points) {
+            subview.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> (size: CGSize, points: [CGPoint]) {
+        var points: [CGPoint] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            points.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            widest = max(widest, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (CGSize(width: widest, height: y + rowHeight), points)
     }
 }

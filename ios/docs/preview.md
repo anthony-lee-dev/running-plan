@@ -36,3 +36,21 @@ Part of the iOS guide (`ios/CLAUDE.md` has the index). Read this before changing
 - Inbox picker (issue #98): "Match to a session" lists every open session of a fitting type in the plan, nearest the
   run's day first (no 7-day window), and says why when there is none. Deleting a plan returns its runs to the inbox
   (server `unlink`), and the inbox refreshes when the plan id changes.
+
+## Fonts and Dynamic Type (issue #79)
+
+- Bricolage Grotesque and Inter are bundled as variable fonts (`RunningPlan/Resources/Fonts`, SIL Open Font License 1.1,
+  from google/fonts; the licence texts sit beside the files). The generated Info.plist cannot hold a `UIAppFonts` array,
+  so `Typography.registered` registers them with `CTFontManager` the first time `Font.inter` / `Font.bricolage` is used
+  (also in unit tests: the host app's bundle is `Bundle.main`).
+- iOS lists a variable font's named instances as faces (`Inter-Regular_SemiBold`, `BricolageGrotesque-96ptExtraBold_Bold`),
+  so pick a weight by face name through `Typography.inter(weight:)`, not with `.weight()`.
+- Use `.font(.inter(size, weight))`, `.font(.bricolage(size))` for headings and big labels, and `.scaledSymbol(size, weight)`
+  for SF Symbols; never `.system(size:)`. The design size picks the text style it scales with (`Typography.textStyle`).
+- Layouts must not assume a width: use `minHeight`/`minWidth`, and at `dynamicTypeSize.isAccessibilitySize` stack
+  (OptionCard, weekday grid at 2 columns, `Self.pair` rows in Preview, `FlowLayout` for the phase legend).
+- Clip tests (`TypographyTests`): SwiftUI's accessibility tree is empty in a unit test, and a squeezed `Text` wraps rather than
+  reports a smaller frame, so test clipping by measuring. `idealWidth` (the view in `.fixedSize()`, proposed 100 000 pt) must fit
+  the 350 pt a card gets at large sizes (`NumberInput`), and a stacked header must be as tall as its stacked reference.
+  `NumberInput` (empty state) and `InterviewHeader` switch to a vertical `AnyLayout` at accessibility sizes.
+- Only Interview and Preview are converted; other screens still use fixed sizes.

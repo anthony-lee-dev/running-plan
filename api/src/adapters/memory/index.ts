@@ -141,6 +141,16 @@ export class MemoryAuthStore implements AuthStore {
     this.users.delete(id);
     for (const [key, record] of this.refresh) if (record.userId === id) this.refresh.delete(key);
   }
+  async pruneExpired(now: string) {
+    let codes = 0;
+    let refreshTokens = 0;
+    for (const [email, code] of this.codes) if (code.expiresAt < now) (this.codes.delete(email), codes++);
+    const liveFamilies = new Set([...this.refresh.values()].filter((r) => r.expiresAt >= now).map((r) => r.familyId));
+    for (const [id, record] of this.refresh) {
+      if (record.expiresAt < now && !liveFamilies.has(record.familyId)) (this.refresh.delete(id), refreshTokens++);
+    }
+    return { codes, refreshTokens };
+  }
 }
 
 export class MemoryProfileStore implements ProfileStore {
@@ -814,6 +824,13 @@ export class MemoryRateLimiter implements RateLimiter {
     const nowSec = Math.floor(now.getTime() / 1000);
     const current = this.windows.get(key);
     return current && current.start === nowSec - (nowSec % windowSec) ? current.count : 0;
+  }
+
+  async prune(now: Date, longestWindowSec: number) {
+    const cutoff = Math.floor(now.getTime() / 1000) - longestWindowSec;
+    let removed = 0;
+    for (const [key, window] of this.windows) if (window.start <= cutoff) (this.windows.delete(key), removed++);
+    return removed;
   }
 
   async hit(key: string, limit: number, windowSec: number, now: Date) {

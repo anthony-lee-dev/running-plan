@@ -21,7 +21,7 @@ export function buildUiTestServer(options: UiTestServerOptions = {}): UiTestServ
   const email = new MemoryEmailSender();
   // Every UI test comes from one address, so the per-IP sign-in limit (15 an hour) would stop the run after a dozen
   // tests; the limits themselves are covered by the API's own tests.
-  const rateLimiter = { hit: async () => ({ allowed: true, retryAfterSec: 1 }), peek: async () => 0 };
+  const rateLimiter = { hit: async () => ({ allowed: true, retryAfterSec: 1 }), peek: async () => 0, prune: async () => 0 };
   // Stands in for the model: rewords the facts it is given, so the app can show the template first and the AI text after.
   const narrator: RunNarrator = {
     model: "ui-test",
