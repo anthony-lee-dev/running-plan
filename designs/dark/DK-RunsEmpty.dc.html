@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Original Dark: Runs, none yet</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1C1A15;--card:#27241D;--ink:#F5F1E6;--muted:#ABA597;--line:#3A362B;--accent:#C9411B;--accent-text:#FF8A63}
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#F5F1E6}
+a{text-decoration:none;color:inherit}
+</style>
+</helmet>
+<!-- #175: the Runs list for a runner with no imported run yet (new install, or Health not allowed). This is the only way to the first "Check Health" and "Add a run manually" now that Next shows no import card at 0, so Progress must reach it even with no runs: "Your running" stays on Progress with "See all runs" (empty note: "No runs yet. Your runs show here once they are imported."). -->
+<div style="width:390px;min-height:700px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;padding:56px 20px 34px;gap:16px;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
+  <a href="DK-Progress.dc.html" style="min-height:44px;margin-left:-10px;display:flex;align-items:center;gap:4px;font-size:16px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Progress</a>
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="margin:0;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:32px;line-height:1.08;font-weight:700;letter-spacing:-0.02em">Runs</h1>
+  </header>
+
+  <section style="background:var(--card);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:8px">
+    <span style="font-size:17px;font-weight:600">No runs yet</span>
+    <span style="font-size:15px;line-height:1.45;color:var(--muted)">Runs you record on your watch show up here. Check Health to look for them now, or add one by hand.</span>
+  </section>
+
+  <section style="display:flex;flex-direction:column;gap:4px;padding:4px 4px 0">
+    <a href="#" style="min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--accent-text)">Check Health for new runs</a>
+    <a href="#" style="min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--accent-text)">Add a run manually</a>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

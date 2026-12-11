@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Original Dark: Import inbox</title>
+<title>Original Dark: Runs</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -15,13 +15,15 @@ body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#F5F1E6}
 a{text-decoration:none;color:inherit}
 </style>
 </helmet>
-<div style="width:390px;min-height:960px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;padding:56px 20px 34px;gap:16px;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
+<div style="width:390px;min-height:1240px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;padding:56px 20px 34px;gap:16px;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
   <a href="DK-Next.dc.html" style="min-height:44px;margin-left:-10px;display:flex;align-items:center;gap:4px;font-size:16px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Next</a>
 
   <header style="display:flex;flex-direction:column;gap:6px">
-    <h1 style="margin:0;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:32px;line-height:1.08;font-weight:700;letter-spacing:-0.02em">Import inbox</h1>
-    <p style="margin:0;font-size:15px;line-height:1.45;color:var(--muted)">2 workouts found in Apple Health. Confirm where they belong so your plan stays accurate.</p>
+    <h1 style="margin:0;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:32px;line-height:1.08;font-weight:700;letter-spacing:-0.02em">Runs</h1>
   </header>
+
+  <!-- #175: one list for every run. Runs that wait for a decision come first, with the cards the inbox has today (their buttons are #176's to reshape). The section has no heading when nothing waits. Back label names where the runner came from: "Next" from the Next card (as drawn), "Progress" from See all runs. -->
+  <div style="font-size:13px;font-weight:600;letter-spacing:0.04em;color:var(--muted);margin-bottom:-6px">2 TO ADD TO YOUR PLAN</div>
 
   <section style="background:var(--card);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:14px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
@@ -51,13 +53,25 @@ a{text-decoration:none;color:inherit}
     <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--muted)">Ignore this workout</a>
   </section>
 
+  <div style="font-size:13px;font-weight:600;letter-spacing:0.04em;color:var(--muted);margin:6px 0 -6px">EARLIER RUNS</div>
+  <!-- Each earlier run is one tappable row that opens its run details (#176 proposes the same). Status line: "Matched to ...", "Extra run" or "Ignored". -->
+  <section style="background:var(--card);border-radius:20px;display:flex;flex-direction:column">
+    <a href="DK-RunDetails.dc.html" style="min-height:64px;padding:12px 16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--muted)">Wed, Oct 21 · Apple Watch</span><span style="font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">7.0 km · 43:07</span><span style="font-size:13px;color:#8EE0BF">Matched to Intervals: 5 × 600 m</span></div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    <div style="height:1px;background:var(--line);margin:0 16px"></div>
+    <a href="DK-RunDetails.dc.html" style="min-height:64px;padding:12px 16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--muted)">Sat, Oct 17 · Apple Watch</span><span style="font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">7.2 km · 49:30</span><span style="font-size:13px;color:#8EE0BF">Matched to Long run</span></div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+    <div style="height:1px;background:var(--line);margin:0 16px"></div>
+    <a href="DK-RunDetails.dc.html" style="min-height:64px;padding:12px 16px;display:flex;align-items:center;gap:12px"><div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:var(--muted)">Thu, Oct 15 · Apple Watch</span><span style="font-size:16px;font-weight:600;font-variant-numeric:tabular-nums">2.1 km · 14:20</span><span style="font-size:13px;color:#B7C7F5">Extra run</span></div><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+  </section>
+
+  <!-- The two actions that used to sit in the inbox footer and the Goal tab live here, at the foot of the list. "Check Health" shows only when Health is available; it is also where Health access is asked for the first time. -->
   <section style="display:flex;flex-direction:column;gap:4px;padding:4px 4px 0">
-    <div style="font-size:13px;color:var(--muted)">Last synced today at 7:42 AM. If a run didn't come through from your watch app, you can add it by hand.</div>
+    <div style="font-size:13px;color:var(--muted)">Last checked today at 7:42 AM. If a run didn't come through from your watch app, you can add it by hand.</div>
+    <a href="#" style="min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--accent-text)">Check Health for new runs</a>
     <a href="#" style="min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--accent-text)">Add a run manually</a>
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":960}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1240}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

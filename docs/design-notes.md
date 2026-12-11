@@ -1,6 +1,6 @@
 # Design notes (dark theme)
 
-Pulled from the 12 `designs/dark/DK-*.dc.html` boards of the Claude Design canvas "Running Planner iOS".
+Pulled from the `designs/dark/DK-*.dc.html` boards: the 12 from the Claude Design canvas "Running Planner iOS" plus boards added for later issues.
 The HTML files are the source of truth; this page is the handoff summary: tokens, components and their states,
 accessibility rules, and which endpoints each screen calls. Sizes are in pt (1 CSS px on the 390-wide boards).
 
@@ -53,14 +53,18 @@ Session-shape and chart colours: warm-up and easy `#4C9C80`, fast reps and peak 
 | 1 | DK-Interview | Interview |
 | 2 | DK-Preview | Suggested plan preview (no account) |
 | 3 | DK-Next | Next |
+| 3a | DK-NextMatched | Next after today's run was matched on import (#186) |
 | 4 | DK-Week | Plan: week |
 | 5 | DK-Whole | Plan: whole plan |
 | 6 | DK-Progress | Progress |
 | 7 | DK-Session | Session spec sheet |
 | 8 | DK-Editor | Session editor |
-| 9 | DK-Inbox | Import inbox |
+| 9 | DK-Inbox | Runs (waiting runs first, then earlier runs; #175 proposal, was "Import inbox") |
 | 10 | DK-CheckIn | Plan vs actual and check-in |
 | 11 | DK-Review | Weekly review |
+| 12 | DK-RunDetails | Run details (#164 proposal) |
+| 13 | DK-NextClear | Next with no run waiting: no import card (#175 proposal) |
+| 14 | DK-RunsEmpty | Runs before any run is imported (#175 proposal) |
 
 ## Components and states
 
@@ -74,7 +78,7 @@ text-only buttons) and a **disabled** state (0.4 opacity, not focusable by Voice
 | Secondary button | Make it easier, Move or skip, Dismiss, Match to a session | Transparent, 1 pt border `#4A4638`, ink 14–15 pt 600, radius 12–14, 44–50 pt | n/a | As primary |
 | Light button | Add as extra run (Inbox) | `ink` fill, `#1C1A15` text 15 pt 600, radius 14, 50 pt | n/a | As primary; used for the main action inside a card when the screen already has a primary button |
 | Text button | Skip, I'd rather build my own plan, Skip for now, Change an answer | Muted 15 pt 600, no border, 44 pt tall | n/a | Pressed: ink colour |
-| Back link | Inbox, Next (top left of drill-downs) | Chevron + previous screen name, ink 16 pt 600, 44 pt tall | n/a | n/a |
+| Back link | Runs, Next, Progress (top left of drill-downs) | Chevron + previous screen name, ink 16 pt 600, 44 pt tall | n/a | n/a |
 | Option card | Interview answers | `card` fill, 2 pt `line` border, radius 20, 76 pt tall; big label in Bricolage 30 pt | `accent-soft` fill, 2 pt `#F0643A` border, check icon in `accent-text`, secondary text `#E8B8A6` | Single choice per question; multi-choice questions (days) use the same card with a check per card |
 | Choice row | Check-in feel (Easier, About right, Harder) | No fill, 1 pt `#4A4638` border on the surrounding card, radius 14, 50 pt | As option card, with check icon | n/a |
 | Segmented control | Plan Week / Whole plan, check-in pain Yes / No | Track `#2D2A22` with 3 pt padding, radius 12; segments 40 pt, radius 10, muted 15 pt 600 | Segment fill `#443F33`, ink text | Built with `Picker(.segmented)` styled, or a custom control whose whole 46 pt track is the hit area |
@@ -85,10 +89,10 @@ text-only buttons) and a **disabled** state (0.4 opacity, not focusable by Voice
 | Step row | Session and Editor watch steps | Numbered 32 pt circle in the step's shape colour, title 16 pt 600, target 13 pt muted, value right-aligned tabular 20 pt | n/a | Repeat group: indented block with "Repeat 5×" header; in the Editor a 44 × 44 − / + stepper and a 36 × 44 drag handle |
 | Notice card | Review ready, What we assumed, Heads up, pain guidance | `amber-soft` fill, radius 16–20, ink text | n/a | Pain guidance is never dismissible and shows whatever the review setting (§6.6a) |
 | Proposal card | Review | `card`, radius 20; title, one-line reason, before → after (old value struck through, muted) | n/a | Accepted: collapses to a one-line "Applied" row. Dismissed: removed. Stale (plan revision moved): actions disabled, "This suggestion is out of date" and a Refresh text button |
-| Inbox card | Import inbox | `card`, radius 24; date and source 13 pt, distance and time 20 pt tabular | Likely match: green check + badge | Extra run, unmatched, two runs on one day (both cards list the same day's session; confirming one moves the other to "Match to a session") |
+| Inbox card | Runs (waiting section) | `card`, radius 24; date and source 13 pt, distance and time 20 pt tabular | Likely match: green check + badge | Extra run, unmatched, two runs on one day (both cards list the same day's session; confirming one moves the other to "Match to a session") |
 | Bar chart | Preview, Whole plan, Progress, session shape | Bars coloured by phase (base/easy `#4C9C80`, build `#E9B949`, peak `#F0643A`, taper `#8C9FD8`); planned bars in `line` behind actual bars | Whole plan: done and current weeks full opacity, weeks ahead 0.4, current week outlined in `ink` | Empty (no data yet): planned bars only. Whole-plan bars are tappable (a full-height column each) and open that week |
 | Progress bar | This week, Sessions done | 8–10 pt, radius full, track `line`, fill `green` | n/a | n/a |
-| Tab bar | All top-level screens | `#141310`, 1 pt `line` top border, 4 tabs each 52 pt tall, icon 24 + label 11 pt 600 muted | Active: `accent-text` icon and label | Badge on Next when the inbox or a review is waiting |
+| Tab bar | All top-level screens | `#141310`, 1 pt `line` top border, 4 tabs each 52 pt tall, icon 24 + label 11 pt 600 muted | Active: `accent-text` icon and label | Badge on Next when a run or a review is waiting (the badge's fate is an open question on #175) |
 
 ### Screen states
 
@@ -96,8 +100,8 @@ Every screen that loads data handles these, using the components above:
 
 - **Loading:** first load only shows a skeleton of the cards (the `card` colour, no shimmer when Reduce Motion is on).
   After that the local store renders at once and the sync happens behind it.
-- **Empty:** Next with no plan shows "Set a goal" with a primary button to the interview. The import inbox with
-  nothing new shows "All caught up" and the manual-entry link. Progress before the first finished week shows
+- **Empty:** Next with no plan shows "Set a goal" with a primary button to the interview. Next with no run waiting
+  draws no import card (DK-NextClear). Runs with no run yet shows "No runs yet", Check Health and the manual-entry link (DK-RunsEmpty). Progress before the first finished week shows
   planned bars only and "Your first week's progress appears on your review day" (§6.6a: picked by the user, default the last day of the plan week).
 - **Offline:** a muted one-line banner under the title, "Offline. Changes are saved and will sync." Edits,
   quick adjustments and check-ins queue (§8.2); sign-in and preview generation show an inline error with Retry.
@@ -141,9 +145,11 @@ operation ids; `scripts/test/design-notes.test.sh` checks this section against `
 
 | Screen | Reads | Writes and actions |
 | --- | --- | --- |
+| DK-NextClear | As DK-Next | None: with no run waiting Next draws no import card (#175 proposal) |
+| DK-RunsEmpty | The same as DK-Inbox, with no runs | Check Health for new runs; Add a run manually: `importActivities` with source `manual` (#175 proposal) |
 | DK-Interview | Nothing: questions and answers stay on the device | Continue goes to the preview; "build my own plan" starts a blank plan, saved with `createPlan` after sign-in |
 | DK-Preview | `generatePlan` (no account; called again when an answer changes) | Save your plan: `startEmailSignIn`, `verifyEmailSignIn`, then `createPlan` |
-| DK-Next | Local store, refreshed by `sync`; `listPlans` on first launch to pick the active plan; `listProposals` and `getWeeklyReview` for the review-ready card; inbox count from `listActivities` | Make it easier, Move or skip: `updateSession` (`session.update`) |
+| DK-Next | Local store, refreshed by `sync`; `listPlans` on first launch to pick the active plan; `listProposals` and `getWeeklyReview` for the review-ready card; the count of waiting runs from `listActivities` with `inbox=true`, after a HealthKit read (uploaded with `importActivities`) when the app comes to the front and access was already given (#175 proposal) | Make it easier, Move or skip: `updateSession` (`session.update`) |
 | DK-NextMatched | DK-Next after today's run was matched on import (issue #186): `importActivities`, asked to match, answers the matched session; the card is drawn from the plan's session and the run list (`listActivities`) | How did it feel?: `createCheckIn` (`checkin.create`); Not this session: `deleteMatch` (the run returns to the inbox) |
 | DK-Week | Local store, refreshed by `sync`; `getPlan` on first load of a plan | Add a session opens the editor; marking done or skipped: `updateSession` (`session.update`) |
 | DK-Whole | `getPlan`; per-week done distance and on-track badge from `getProgress` | Tap a week opens DK-Week for that week |
@@ -151,7 +157,7 @@ operation ids; `scripts/test/design-notes.test.sh` checks this section against `
 | DK-RunDetails | `getRunSummary` (`generateRunSummary`) | Proposal for #164, not built: verdict, PB chip, reps and zone target come from a later activity-detail endpoint; splits and zones are on the device today (#131) |
 | DK-Session | Local store | Shorter, Easier, Swap, Skip: `updateSession` (`session.update`); before-session check-in: `createCheckIn` (`checkin.create`); the watch status line, Watch settings and Copy steps run on the device (WorkoutKit). The board's "Add to Apple Watch" button is replaced (issue #100): a run shows one status line ("On your watch: in the Workout app for Tue 4 Nov.", "Goes to your watch closer to the day.", "Not on your watch. Turn on in Watch settings.", or "Running Plan can't add workouts. Allow it in Settings." with Open Settings) and a "Watch settings" link; strength, custom and rest sessions and devices without a paired watch show no line |
 | DK-Editor | Local store | Save: `updateSession` (`session.update`) or `createSession` (`session.create`); delete: `deleteSession` (`session.delete`); building a plan from blank or changing plan fields: `updatePlan` (`plan.update`) |
-| DK-Inbox | HealthKit on the device, uploaded with `importActivities`; the list from `listActivities` with `inbox=true` | Confirm match or Change: `putMatch`; undo a match: `deleteMatch`; Add as extra run, Ignore: `updateActivity`; Add a run manually: `importActivities` with source `manual` |
+| DK-Inbox | HealthKit on the device, uploaded with `importActivities`; waiting runs from `listActivities` with `inbox=true`, earlier runs from `listActivities` without it (Runs, #175 proposal) | Confirm match or Change: `putMatch`; undo a match: `deleteMatch`; Add as extra run, Ignore: `updateActivity`; Add a run manually: `importActivities` with source `manual` |
 | DK-CheckIn | The confirmed match and session from the local store | Save: `createCheckIn` (`checkin.create`); with Weekly plus urgent, a pain flag makes the server propose at once (no extra call). After every import: the app calls `generateProposals` after each import sync |
 | DK-Review | `getWeeklyReview` (summary, pending proposals, loose ends); `listProposals` | Accept: `acceptProposal`; Dismiss: `dismissProposal`; on the review day the app calls `generateProposals` first if the week has none |
 | Goal and settings (no board, task 3.7) | `getProfile`, `listPlans` | `updateProfile` (target display, review frequency and day); edit goal: `updatePlan`; re-run the interview: `generateProposals` with `interview`; delete plan: `deletePlan` (`plan.delete`); export data: `exportAccount`; delete account: `deleteAccount` |
