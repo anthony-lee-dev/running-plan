@@ -1,6 +1,6 @@
 # Design notes (dark theme)
 
-Pulled from the 12 `designs/dark/DK-*.dc.html` boards of the Claude Design canvas "Running Planner iOS".
+Pulled from the `designs/dark/DK-*.dc.html` boards: the 12 from the Claude Design canvas "Running Planner iOS" plus boards added for later issues.
 The HTML files are the source of truth; this page is the handoff summary: tokens, components and their states,
 accessibility rules, and which endpoints each screen calls. Sizes are in pt (1 CSS px on the 390-wide boards).
 
@@ -56,7 +56,9 @@ Session-shape and chart colours: warm-up and easy `#4C9C80`, fast reps and peak 
 | 4 | DK-Week | Plan: week |
 | 5 | DK-Whole | Plan: whole plan |
 | 6 | DK-Progress | Progress |
-| 7 | DK-Session | Session spec sheet |
+| 7 | DK-Session | Session spec sheet (today, open) |
+| 7a | DK-SessionDone | Session spec sheet (done, run first; proposal for #178) |
+| 7b | DK-SessionLater | Session spec sheet (later day, strength with ticks; proposal for #178) |
 | 8 | DK-Editor | Session editor |
 | 9 | DK-Inbox | Import inbox |
 | 10 | DK-CheckIn | Plan vs actual and check-in |
@@ -149,7 +151,8 @@ operation ids; `scripts/test/design-notes.test.sh` checks this section against `
 | DK-Whole | `getPlan`; per-week done distance and on-track badge from `getProgress` | Tap a week opens DK-Week for that week |
 | DK-Progress | `getProgress` | None |
 | DK-RunDetails | `getRunSummary` (`generateRunSummary`) | Proposal for #164, not built: verdict, PB chip, reps and zone target come from a later activity-detail endpoint; splits and zones are on the device today (#131) |
-| DK-Session | Local store | Shorter, Easier, Swap, Skip: `updateSession` (`session.update`); before-session check-in: `createCheckIn` (`checkin.create`); the watch status line, Watch settings and Copy steps run on the device (WorkoutKit). The board's "Add to Apple Watch" button is replaced (issue #100): a run shows one status line ("On your watch: in the Workout app for Tue 4 Nov.", "Goes to your watch closer to the day.", "Not on your watch. Turn on in Watch settings.", or "Running Plan can't add workouts. Allow it in Settings." with Open Settings) and a "Watch settings" link; strength, custom and rest sessions and devices without a paired watch show no line |
+| DK-SessionDone, DK-SessionLater | Local store | Proposal for #178, not built: same calls as DK-Session. A done session lists its matched run (one tappable row to Run details) before collapsed steps; a later day has no check-in; strength ticks kept for the day on the device (no endpoint) |
+| DK-Session | Local store | Today's board is the proposal for #178 (order: header and stats, check-in for today only, steps, notes, watch status line, Share steps and Edit, "Change this session"; no pencil, no Copy, no Garmin sentence unless the sync is off, no "Watch settings" link); the calls below are unchanged. Built today: Shorter, Easier, Swap, Skip: `updateSession` (`session.update`); before-session check-in: `createCheckIn` (`checkin.create`); the watch status line, Watch settings and Copy steps run on the device (WorkoutKit). The board's "Add to Apple Watch" button is replaced (issue #100): a run shows one status line ("On your watch: in the Workout app for Tue 4 Nov.", "Goes to your watch closer to the day.", "Not on your watch. Turn on in Watch settings.", or "Running Plan can't add workouts. Allow it in Settings." with Open Settings) and a "Watch settings" link; strength, custom and rest sessions and devices without a paired watch show no line |
 | DK-Editor | Local store | Save: `updateSession` (`session.update`) or `createSession` (`session.create`); delete: `deleteSession` (`session.delete`); building a plan from blank or changing plan fields: `updatePlan` (`plan.update`) |
 | DK-Inbox | HealthKit on the device, uploaded with `importActivities`; the list from `listActivities` with `inbox=true` | Confirm match or Change: `putMatch`; undo a match: `deleteMatch`; Add as extra run, Ignore: `updateActivity`; Add a run manually: `importActivities` with source `manual` |
 | DK-CheckIn | The confirmed match and session from the local store | Save: `createCheckIn` (`checkin.create`); with Weekly plus urgent, a pain flag makes the server propose at once (no extra call). After every import: the app calls `generateProposals` after each import sync |

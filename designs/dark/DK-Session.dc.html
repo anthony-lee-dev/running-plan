@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Original Dark: Session</title>
+<title>Original Dark: Session (today, open)</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -15,10 +15,13 @@ body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#F5F1E6}
 a{text-decoration:none;color:inherit}
 </style>
 </helmet>
-<div style="width:390px;min-height:1300px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;padding:56px 20px 34px;gap:16px;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
-  <div style="display:flex;align-items:center;justify-content:space-between">
-    <a href="DK-Next.dc.html" style="min-height:44px;margin-left:-10px;padding-right:12px;display:flex;align-items:center;gap:4px;font-size:16px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Today</a>
-    <a href="DK-Editor.dc.html" aria-label="Edit session" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg></a>
+<!-- Issue #178. Today's open interval session: header and stats, then the before-run check-in (only on today's
+     session, above the fold), then shape, why, steps, notes, the watch status line, one quiet row (Share steps, Edit),
+     and last "Change this session" (the adjustments card, whose wording issue #177 owns). The pencil is gone, the back
+     link is a plain "Back", Copy and the Garmin sentence are gone. -->
+<div style="width:390px;min-height:1250px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;padding:56px 20px 34px;gap:16px;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
+  <div style="display:flex;align-items:center">
+    <a href="DK-Next.dc.html" style="min-height:44px;margin-left:-10px;padding-right:12px;display:flex;align-items:center;gap:4px;font-size:16px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</a>
   </div>
 
   <header style="display:flex;flex-direction:column;gap:6px">
@@ -31,6 +34,16 @@ a{text-decoration:none;color:inherit}
     <div style="background:var(--card);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:var(--muted)">Distance</span><span style="font-size:20px;font-weight:700;font-variant-numeric:tabular-nums">~6.9 km</span></div>
     <div style="grid-column:1 / -1;background:var(--accent-soft);border-radius:16px;padding:12px;display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-size:12px;color:#FFB59B">Effort</span><span style="font-size:16px;font-weight:700;line-height:1.2;color:#FFD3C4">Hard but controlled</span></div>
   </div>
+
+  <!-- Today only. After one tap it reads "Thanks, noted." and the three buttons stay, the chosen one outlined. -->
+  <section style="background:var(--amber-soft);border-radius:20px;padding:14px 16px;display:flex;flex-direction:column;gap:10px">
+    <h2 style="margin:0;font-size:15px;font-weight:600;color:#F7E3A6">How are you feeling right now?</h2>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;background:#27241D;border-radius:12px;font-size:14px;font-weight:600">Fresh</a>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;background:#27241D;border-radius:12px;font-size:14px;font-weight:600">Okay</a>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;background:#27241D;border-radius:12px;font-size:14px;font-weight:600">Tired</a>
+    </div>
+  </section>
 
   <div role="img" aria-label="Session shape: easy warm-up, five fast repeats with easy jogs, easy cool-down" style="background:var(--card);border-radius:16px;padding:14px;display:flex;align-items:flex-end;height:64px;gap:1px;box-sizing:content-box">
     <div style="width:76px;height:24px;background:#4C9C80;border-radius:4px 0 0 4px"></div>
@@ -74,35 +87,31 @@ a{text-decoration:none;color:inherit}
     </div>
   </section>
 
-  <section style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
-    <a href="#" style="display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;background:var(--accent);color:#fff;border-radius:18px;font-size:17px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6l1-3h4l1 3M9 18l1 3h4l1-3"/></svg>Add to Apple Watch</a>
-    <a href="#" style="display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;border:1.5px solid #6A6455;border-radius:16px;font-size:16px;font-weight:600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/></svg>Copy steps as text</a>
-    <div style="font-size:13px;line-height:1.45;color:var(--muted);text-align:center">Using a Garmin or another watch? Copy the steps and enter them in its workout builder.</div>
-  </section>
+  <div style="background:var(--card);border-radius:16px;padding:16px;font-size:15px;line-height:1.4">Rain forecast after 6. Do the fast reps on the flat loop by the canal.</div>
 
+  <!-- The watch status line stays (issue #112 wording); "Watch settings" no longer appears here, it stays in Goal and
+       settings. "Open Settings" shows only when permission is the problem. The Garmin sentence shows only when the
+       Apple Watch sync is off or unsupported, in place of this line. -->
+  <div style="font-size:14px;line-height:1.4;color:var(--muted);text-align:center">On your watch: in the Workout app for Wed 28 Oct.</div>
+
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+    <a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid #4A4638;border-radius:14px;font-size:15px;font-weight:600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7"/></svg>Share steps</a>
+    <a href="DK-Editor.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid #4A4638;border-radius:14px;font-size:15px;font-weight:600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Edit</a>
+  </div>
+
+  <!-- Wording and behaviour (Undo, "Move or skip") belong to issue #177. Heading is "Not feeling it today?" only for
+       today's session, otherwise "Change this session". -->
   <section style="background:var(--card);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:12px">
     <h2 style="margin:0;font-size:15px;font-weight:600">Not feeling it today?</h2>
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px">
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Shorter</a>
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Easier</a>
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Swap</a>
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Skip</a>
-    </div>
-    <div style="font-size:13px;color:var(--muted);line-height:1.45">A skipped session is never crammed in later. Any change marks the session as yours.</div>
-  </section>
-
-  <section style="background:var(--amber-soft);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px">
-    <h2 style="margin:0;font-size:15px;font-weight:600;color:#F7E3A6">How are you feeling right now?</h2>
     <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;background:#27241D;border-radius:12px;font-size:14px;font-weight:600">Fresh</a>
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;background:#27241D;border-radius:12px;font-size:14px;font-weight:600">Okay</a>
-      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;background:#27241D;border-radius:12px;font-size:14px;font-weight:600">Tired</a>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Easier</a>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Shorter</a>
+      <a href="#" style="min-height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #4A4638;border-radius:12px;font-size:14px;font-weight:600">Move or skip</a>
     </div>
-    <div style="font-size:13px;color:#D9C27D">Optional. It helps tune the next few weeks.</div>
   </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1300}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1250}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

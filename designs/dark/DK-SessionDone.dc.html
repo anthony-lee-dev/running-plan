@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Original Dark: Session (done, with its run)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1C1A15;--card:#27241D;--ink:#F5F1E6;--muted:#ABA597;--line:#3A362B;--accent:#C9411B;--accent-text:#FF8A63;--accent-soft:#4A2418;--amber-soft:#3B3115;--green:#4FC79A}
+body{margin:0;font-family:'Inter',system-ui,sans-serif;color:#F5F1E6}
+a{text-decoration:none;color:inherit}
+</style>
+</helmet>
+<!-- Issue #178. A done session: the matched run comes first (what the runner opened the page for), the steps sit
+     collapsed under it. No check-in, no adjustments. The run is one tappable row to Run details with no buttons on
+     it (issue #176 proposes that for every run card; the actions live on Run details). -->
+<div style="width:390px;min-height:520px;box-sizing:border-box;background:var(--bg);display:flex;flex-direction:column;padding:56px 20px 34px;gap:16px;font-family:'Inter',system-ui,sans-serif;color:var(--ink)">
+  <div style="display:flex;align-items:center">
+    <a href="DK-Next.dc.html" style="min-height:44px;margin-left:-10px;padding-right:12px;display:flex;align-items:center;gap:4px;font-size:16px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back</a>
+  </div>
+
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <span style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:500">Monday, Oct 26 · Week 4<span style="font-size:11px;font-weight:600;background:var(--green);color:#0F2A20;padding:3px 9px;border-radius:99px">Done</span></span>
+    <h1 style="margin:0;font-family:'Bricolage Grotesque',system-ui,sans-serif;font-size:32px;line-height:1.08;font-weight:700;letter-spacing:-0.02em">Easy run</h1>
+  </header>
+
+  <!-- The whole card is the button (chevron on the right). Planned figures sit under the actual ones. -->
+  <a href="DK-RunDetails.dc.html" style="background:var(--card);border-radius:20px;padding:16px;display:flex;align-items:center;gap:12px;min-height:64px">
+    <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+      <span style="font-size:13px;color:var(--muted)">Your run</span>
+      <span style="font-size:24px;font-weight:700;font-variant-numeric:tabular-nums">5.1 km · 33:05</span>
+      <span style="font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums">6:30/km · avg 142 bpm</span>
+      <span style="font-size:13px;color:var(--green);font-weight:600">Matched · plan was 5.0 km, about 33 min</span>
+    </div>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ABA597" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </a>
+
+  <!-- Collapsed by default; one tap opens the same step rows as DK-Session. -->
+  <a href="#" style="background:var(--card);border-radius:16px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;min-height:52px">
+    <div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:600">Watch steps</span><span style="font-size:13px;color:var(--muted)">1 step · 33:00 easy</span></div>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ABA597" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </a>
+
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+    <a href="#" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid #4A4638;border-radius:14px;font-size:15px;font-weight:600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7"/></svg>Share steps</a>
+    <a href="DK-Editor.dc.html" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid #4A4638;border-radius:14px;font-size:15px;font-weight:600"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>Edit</a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":520}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
