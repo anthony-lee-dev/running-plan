@@ -9,7 +9,10 @@ import Testing
 struct NextSnapshotTests {
     private func render(today: String, board: CGImage) throws -> CGImage {
         let model = NextModel(schedule: PlanSchedule(plan: try PlanFixture.detail(), today: today))
-        return try BoardSnapshot.render(NextView(model: model, onSetGoal: {}), like: board)
+        // The board has the review notice above today's card. Without it everything below the header sits a card too high,
+        // and the board's day can come out further from the board than a plan not started yet.
+        let review = ReviewModel(review: try ReviewFixture.review())
+        return try BoardSnapshot.render(NextView(model: model, onSetGoal: {}, inboxCount: 2, reviewCard: review), like: board)
     }
 
     @Test func theBoardsDayIsNearerTheBoardThanAPlanThatHasNotStarted() throws {
